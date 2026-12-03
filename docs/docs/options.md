@@ -825,6 +825,20 @@ The regenie call is
 ...
 ```
 
+Each time column name in `--phenoColList` must be unique. If two traits
+share the same observed times, copy those values into two distinct columns.
+For example, the time columns below contain identical values, with separate
+event status columns:
+
+```
+FID IID Time_A Event_A Time_B Event_B
+1 1 6 1 6 0
+2 2 5 0 5 1
+```
+
+Pass `--phenoColList Time_A,Time_B --eventColList Event_A,Event_B` to pair
+each time column with its event column.
+
 The output format is the same as the [output file for quantitative and binary traits](#output), with the `BETA` column containing the estimated harzard ratio (on log scale).
 
 ## LD computation
