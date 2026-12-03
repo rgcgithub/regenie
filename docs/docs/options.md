@@ -3,10 +3,10 @@
 To run **regenie**, use the command `./regenie` on the command line,
 followed by options and flags as needed.
 
-To get a full list of options use
+For a full list of options, use
 
 ```
-./regenie --help
+./regenie --helpFull
 ```
 
 The directory `examples/` contains some small example files that are
@@ -50,38 +50,45 @@ Firth logistic regression model
 
 One of the output files from these two commands is included in `example/test_bin_out_firth_Y1.regenie`.
 
+## Options by step
+
+Use the **Step** column in the basic options tables to find flags for each
+step. **Both** means the option can be used in Step 1 and Step 2, subject to
+the conditions in its description. Gene-based and interaction testing run in
+Step 2.
+
 ## Basic options
 
 ### Input 
 
 
-| Option | Argument | Type | Description|
-|---|-------|------|----|
-|`--bgen, --bed, --pgen`  | FILE | Required |Input genetic data file. Either BGEN file eg. `file.bgen`, or bed/bim/fam prefix that assumes`file.bed`, `file.bim`, `file.fam` exist, or pgen/pvar/psam prefix that assumes`file.pgen`, `file.pvar`, `file.psam` exist |
-|`--sample`  | FILE | Optional |Sample file corresponding to input BGEN file|
-|`--bgi`  | FILE | Optional |Index bgi file corresponding to input BGEN file|
-|`--ref-first`  | FLAG | Optional |Specify to use the first allele as the reference allele for BGEN or PLINK bed/bim/fam file input [default is to use the last allele as the reference]|
-|`--keep`  | FILE | Optional | Inclusion file that lists individuals to retain in the analysis|
-|`--remove`  | FILE | Optional | Exclusion file that lists individuals to remove from the analysis|
-|`--extract`  | FILE | Optional | Inclusion file that lists IDs of variants to keep|
-|`--exclude`  | FILE | Optional | Exclusion file that lists IDs of variants to remove|
-|`--extract-or`  | FILE | Optional | Inclusion file that lists IDs of variants to keep regardless of minimum MAC filter|
-|`--exclude-or`  | FILE | Optional | Exclusion file that lists IDs of variants to remove unless MAC is above threshold|
-|`--phenoFile`  | FILE | Required |Phenotypes file|
-|`--phenoCol` | STRING | Optional | Use for each phenotype you want to include in the analysis|
-|`--phenoColList` | STRING | Optional | Comma separated list of phenotypes to include in the analysis|
-|`--eventColList` | STRING | Optional | Comma separated list of columns in the phenotype file to include in the analysis that contain the event times |
-|`--phenoExcludeList` | STRING | Optional | Comma separated list of phenotypes to ignore from the analysis|
-|`--covarFile`  | FILE | Optional | Covariates file|
-|`--covarCol` | STRING | Optional | Use for each covariate you want to include in the analysis|
-|`--covarColList` | STRING | Optional | Comma separated list of covariates to include in the analysis|
-|`--catCovarList` | STRING | Optional | Comma separated list of categorical covariates to include in the analysis|
-|`--covarExcludeList` | STRING | Optional | Comma separated list of covariates to ignore|
-|`--pred`  | FILE | Optional  | File containing predictions from Step 1 (see Overview). **This is required for `--step 2`**|
-|`--tpheno-file`| STRING| Optional| to use a phenotype file in transposed format (e.g. BED format)|
-|`--tpheno-indexCol`| INT| Optional| index of phenotype name column in transposed phenotype file|
-|`--tpheno-ignoreCols`| INT| Optional| indexes of columns to ignore in transposed phenotype file|
-|`--iid-only`| FLAG | Optional| to specify if header in transposed phenotype file only contains sample IID (assume FID=IID)|
+| Option | Argument | Type | Description| Step |
+|---|-------|------|----|---|
+|`--bgen, --bed, --pgen`  | FILE | Required |Input genetic data file. Either BGEN file eg. `file.bgen`, or bed/bim/fam prefix that assumes`file.bed`, `file.bim`, `file.fam` exist, or pgen/pvar/psam prefix that assumes`file.pgen`, `file.pvar`, `file.psam` exist | Both |
+|`--sample`  | FILE | Optional |Sample file corresponding to input BGEN file| Both |
+|`--bgi`  | FILE | Optional |Index bgi file corresponding to input BGEN file| Both |
+|`--ref-first`  | FLAG | Optional |Specify to use the first allele as the reference allele for BGEN or PLINK bed/bim/fam file input [default is to use the last allele as the reference]| Both |
+|`--keep`  | FILE | Optional | Inclusion file that lists individuals to retain in the analysis| Both |
+|`--remove`  | FILE | Optional | Exclusion file that lists individuals to remove from the analysis| Both |
+|`--extract`  | FILE | Optional | Inclusion file that lists IDs of variants to keep| Both |
+|`--exclude`  | FILE | Optional | Exclusion file that lists IDs of variants to remove| Both |
+|`--extract-or`  | FILE | Optional | Inclusion file that lists IDs of variants to keep regardless of minimum MAC filter| Both |
+|`--exclude-or`  | FILE | Optional | Exclusion file that lists IDs of variants to remove unless MAC is above threshold| Both |
+|`--phenoFile`  | FILE | Required |Phenotypes file| Both |
+|`--phenoCol` | STRING | Optional | Use for each phenotype you want to include in the analysis| Both |
+|`--phenoColList` | STRING | Optional | Comma separated list of phenotypes to include in the analysis| Both |
+|`--eventColList` | STRING | Optional | Comma separated list of columns in the phenotype file to include in the analysis that contain the event times | Both |
+|`--phenoExcludeList` | STRING | Optional | Comma separated list of phenotypes to ignore from the analysis| Both |
+|`--covarFile`  | FILE | Optional | Covariates file| Both |
+|`--covarCol` | STRING | Optional | Use for each covariate you want to include in the analysis| Both |
+|`--covarColList` | STRING | Optional | Comma separated list of covariates to include in the analysis| Both |
+|`--catCovarList` | STRING | Optional | Comma separated list of categorical covariates to include in the analysis| Both |
+|`--covarExcludeList` | STRING | Optional | Comma separated list of covariates to ignore| Both |
+|`--pred`  | FILE | Optional  | File containing predictions from Step 1 (see Overview). **This is required for `--step 2`**| 2 |
+|`--tpheno-file`| STRING| Optional| to use a phenotype file in transposed format (e.g. BED format)| Both |
+|`--tpheno-indexCol`| INT| Optional| index of phenotype name column in transposed phenotype file| Both |
+|`--tpheno-ignoreCols`| INT| Optional| indexes of columns to ignore in transposed phenotype file| Both |
+|`--iid-only`| FLAG | Optional| to specify if header in transposed phenotype file only contains sample IID (assume FID=IID)| Both |
 
 Note: Parameter expansion can be used when specifying phenotypes/covariates (e.g. `--covarCol PC{1:10}`).
 Also, multiple files can be specified for `--extract/--exclude/--keep/--remove` by using a comma-separated list.
@@ -228,68 +235,68 @@ Samples with missing LOCO predictions must have their corresponding phenotype va
 ### Options
 
 
-| Option | Argument | Type | Description|
-|---|-------|------|----|
-|`--step`| INT| Required| specify step for the regenie run (see Overview) [argument can be `1` or `2`] |
-|`--qt`| FLAG| Optional| specify that traits are quantitative (this is the default so can be ommitted)|
-|`--bt`| FLAG| Optional| specify that traits are binary with 0=control,1=case,NA=missing|
-|`--t2e`| FLAG| Optional| specify that traits are time-to-event data with 0=censoring,1=event,NA=missing in event column|
-|`-1,--cc12`| FLAG| Optional| specify to use 1/2/NA encoding for binary traits (1=control,2=case,NA=missing)|
-|`--bsize`| INT| Required| size of the genotype blocks|
-|`--cv`| INT| Optional| number of cross validation (CV) folds [default is 5]|
-|`--loocv`| FLAG | Optional| flag to use leave-one out cross validation|
-|`--lowmem`| FLAG | Optional | flag to reduce memory usage by writing level 0 predictions to disk (details below). This is very useful if the number of traits is large (e.g. greater than 10)|
-|`--lowmem-prefix`| FILE PREFIX | Optional | prefix where to temporarily write the level 0 predictions|
-|`--split-l0`| PREFIX,N | Optional | split level 0 across N jobs and set prefix of output files of level 0 predictions|
-|`--run-l0`| FILE,K | Optional | run level 0 for job K in {1..N} specifying the master file created from '--split-l0'|
-|`--run-l1`| FILE | Optional | run level 1 specifying the master file from '--split-l0'|
-|`--l1-phenoList` | STRING | Optional | to specify a subset of phenotypes to analyze when using `--run-l1`|
-|`--keep-l0`| FLAG | Optional | avoid deleting the level 0 predictions written on disk after fitting the level 1 models|
-|`--print-prs`|FLAG| Optional| flag to print whole genome predictions (i.e. PRS) without using LOCO scheme|
-|`--force-step1`|FLAG| Optional| flag to run step 1 when >1M variants are used (not recommened)|
-|`--minCaseCount`| INT | Optional | flag to ignore BTs with low case counts [default is 10]|
-|`--apply-rint`| FLAG | Optional| to apply Rank Inverse Normal Transformation (RINT) to quantitative phenotypes (use in both Step 1 & 2)|
-|`--nb`| INT| Optional| number of blocks (determined from block size if not provided)|
-|`--strict`|FLAG| Optional| flag to removing samples with missing data at any of the phenotypes|
-|`--ignore-pred`|FLAG| Optional| skip reading the file specified by `--pred` (corresponds to simple linear/logistic regression)|
-|`--htp`|STRING| Optional| to output the summary statistics file in the [HTP](https://rgcgithub.github.io/remeta/file_formats/#-htp) format (string should correspond to cohort name, e.g. 'UKB_450_EUR')|
-|`--exact-p`|FLAG| Optional|avoid capping p-values at 2.2E-307 in the HTP format summary statistics output|
-|`--use-relative-path`| FLAG| Optional| to use relative paths instead of absolute ones for the step 1 output pred.list file|
-|`--use-prs`|FLAG| Optional| flag to use whole genome PRS in `--pred` (this is output in step 1 when using `--print-prs`)|
-|`--gz`|FLAG| Optional| flag to output files in compressed gzip format (LOCO prediction files in step 1 and association results files in step 2) **[this only works when compiling with Boost Iostream library (see Install tab)]**. 
-|`--force-impute`|FLAG| Optional| flag to keep and impute missing observations for QTs in step 2|
-|`--write-samples`|FLAG| Optional| flag to write sample IDs for those kept in the analysis for each trait in step 2|
-|`--print-pheno`|FLAG| Optional| flag to write phenotype name in the first line of the sample ID files when using `--write-samples`|
-|`--firth`| FLAG | Optional | specify to use Firth likelihood ratio test (LRT) as fallback for p-values less than threshold|
-|`--approx`|FLAG | Optional| flag to use approximate Firth LRT for computational speedup (only works when option `--firth` is used)|
-|`--firth-se`| FLAG | Optional | flag to compute SE based on effect size and LRT p-value when using Firth correction (instead of based on Hessian of unpenalized log-likelihood)|
-|`--write-null-firth`| FLAG| Optional| to write the null estimates for approximate Firth [can be used in step 1 or 2] |
-|`--compute-all`| FLAG| Optional| to write the null Firth estimates for all chromosomes (regardless of the genotype file) |
-|`--use-null-firth`| FILE| Optional| to use stored null estimates for approximate Firth in step 2 |
-|`--spa`| FLAG | Optional| specify to use Saddlepoint approximation as fallback for p-values less than threshold|
-|`--pThresh`| FLOAT | Optional| P-value threshold below which to apply Firth/SPA correction [default is 0.05]
-|`--test`| STRING | Optional | specify to carry out dominant or recessive test [default is additive; argument can be `dominant` or `recessive`]|
-|`--chr`| INT| Optional| specify which chromosomes to test in step 2 (use for each chromosome to include)|
-|`--chrList` | STRING | Optional | Comma separated list of chromosomes to test in step 2|
-|`--range` | STRING | Optional | specify chromosome region for variants to test in step 2 [format=CHR:MINPOS-MAXPOS] |
-|`--minMAC`| FLOAT| Optional| flag to specify the minimum minor allele count (MAC) when testing variants [default is 5]. Variants with lower MAC are ignored.|
-|`--minINFO`| FLOAT| Optional| flag to specify the minimum imputation info score (IMPUTE/MACH R^2) when testing variants. Variants with lower info score are ignored.|
-|`--sex-specific` | STRING | Optional | to perform sex-specific analyses [either 'male'/'female']|
-|`--af-cc`| FLAG | Optional| to output A1FREQ in case/controls separately in the step 2 result file|
-|`--no-split`|FLAG| Optional| flag to have summary statistics for all traits output in the same file|
-|`--starting-block`| INT| Optional| to start step 2 at a specific block/set number (useful if program crashes during a job)|
-|`--nauto`| INT| Optional| number of autosomal chromosomes (for non-human studies) [default is 22]|
-|`--maxCatLevels`| INT| Optional| maximum number of levels for categorical covariates (for non-human studies) [default is 10]|
-|`--niter`| INT| Optional| maximum number of iterations for logistic regression [default is 30]|
-|`--maxstep-null`| INT| Optional| maximum step size for logistic model with Firth penalty under the null [default is 25]|
-|`--maxiter-null`| INT| Optional| maximum number of iterations for logistic model with Firth penalty under the null [default is 1000]|
-|`--par-region` | STRING | Optional | specify build code to determine bounds for PAR1/PAR2 regions (can be 'b36/b37/b38/hg18/hg19/hg38' or 'start,end' bp bounds of non-PAR region) [default is hg38]|
-|`--force-qt`| FLAG | Optional | force QT run for binary traits|
-|`--threads`| INT | Optional| number of computational threads to use [default=all-1]|
-|`--debug`| FLAG | Optional | debug flag (for use by developers)|
-|`--verbose`| FLAG | Optional| verbose screen output|
-|`--version`| FLAG | Optional| print version number and exit|
-|`--help`| FLAG | Optional| Prints usage and options list to screen|
+| Option | Argument | Type | Description| Step |
+|---|-------|------|----|---|
+|`--step`| INT| Required| specify step for the regenie run (see Overview) [argument can be `1` or `2`] | Both |
+|`--qt`| FLAG| Optional| specify that traits are quantitative (this is the default so can be ommitted)| Both |
+|`--bt`| FLAG| Optional| specify that traits are binary with 0=control,1=case,NA=missing| Both |
+|`--t2e`| FLAG| Optional| specify that traits are time-to-event data with 0=censoring,1=event,NA=missing in event column| Both |
+|`-1,--cc12`| FLAG| Optional| specify to use 1/2/NA encoding for binary traits (1=control,2=case,NA=missing)| Both |
+|`--bsize`| INT| Required| size of the genotype blocks| Both |
+|`--cv`| INT| Optional| number of cross validation (CV) folds [default is 5]| 1 |
+|`--loocv`| FLAG | Optional| flag to use leave-one out cross validation| 1 |
+|`--lowmem`| FLAG | Optional | flag to reduce memory usage by writing level 0 predictions to disk (details below). This is very useful if the number of traits is large (e.g. greater than 10)| 1 |
+|`--lowmem-prefix`| FILE PREFIX | Optional | prefix where to temporarily write the level 0 predictions| 1 |
+|`--split-l0`| PREFIX,N | Optional | split level 0 across N jobs and set prefix of output files of level 0 predictions| 1 |
+|`--run-l0`| FILE,K | Optional | run level 0 for job K in {1..N} specifying the master file created from '--split-l0'| 1 |
+|`--run-l1`| FILE | Optional | run level 1 specifying the master file from '--split-l0'| 1 |
+|`--l1-phenoList` | STRING | Optional | to specify a subset of phenotypes to analyze when using `--run-l1`| 1 |
+|`--keep-l0`| FLAG | Optional | avoid deleting the level 0 predictions written on disk after fitting the level 1 models| 1 |
+|`--print-prs`|FLAG| Optional| flag to print whole genome predictions (i.e. PRS) without using LOCO scheme| 1 |
+|`--force-step1`|FLAG| Optional| flag to run step 1 when >1M variants are used (not recommened)| 1 |
+|`--minCaseCount`| INT | Optional | flag to ignore BTs with low case counts [default is 10]| Both |
+|`--apply-rint`| FLAG | Optional| to apply Rank Inverse Normal Transformation (RINT) to quantitative phenotypes (use in both Step 1 & 2)| Both |
+|`--nb`| INT| Optional| number of blocks (determined from block size if not provided)| Both |
+|`--strict`|FLAG| Optional| flag to removing samples with missing data at any of the phenotypes| Both |
+|`--ignore-pred`|FLAG| Optional| skip reading the file specified by `--pred` (corresponds to simple linear/logistic regression)| 2 |
+|`--htp`|STRING| Optional| to output the summary statistics file in the [HTP](https://rgcgithub.github.io/remeta/file_formats/#-htp) format (string should correspond to cohort name, e.g. 'UKB_450_EUR')| 2 |
+|`--exact-p`|FLAG| Optional|avoid capping p-values at 2.2E-307 in the HTP format summary statistics output| 2 |
+|`--use-relative-path`| FLAG| Optional| to use relative paths instead of absolute ones for the step 1 output pred.list file| 1 |
+|`--use-prs`|FLAG| Optional| flag to use whole genome PRS in `--pred` (this is output in step 1 when using `--print-prs`)| 2 |
+|`--gz`|FLAG| Optional| flag to output files in compressed gzip format (LOCO prediction files in step 1 and association results files in step 2) **[this only works when compiling with Boost Iostream library (see Install tab)]**.| Both |
+|`--force-impute`|FLAG| Optional| flag to keep and impute missing observations for QTs in step 2| 2 |
+|`--write-samples`|FLAG| Optional| flag to write sample IDs for those kept in the analysis for each trait in step 2| 2 |
+|`--print-pheno`|FLAG| Optional| flag to write phenotype name in the first line of the sample ID files when using `--write-samples`| 2 |
+|`--firth`| FLAG | Optional | specify to use Firth likelihood ratio test (LRT) as fallback for p-values less than threshold| Both |
+|`--approx`|FLAG | Optional| flag to use approximate Firth LRT for computational speedup (only works when option `--firth` is used)| Both |
+|`--firth-se`| FLAG | Optional | flag to compute SE based on effect size and LRT p-value when using Firth correction (instead of based on Hessian of unpenalized log-likelihood)| 2 |
+|`--write-null-firth`| FLAG| Optional| to write the null estimates for approximate Firth [can be used in step 1 or 2] | Both |
+|`--compute-all`| FLAG| Optional| to write the null Firth estimates for all chromosomes (regardless of the genotype file) | Both |
+|`--use-null-firth`| FILE| Optional| to use stored null estimates for approximate Firth in step 2 | 2 |
+|`--spa`| FLAG | Optional| specify to use Saddlepoint approximation as fallback for p-values less than threshold| 2 |
+|`--pThresh`| FLOAT | Optional| P-value threshold below which to apply Firth/SPA correction [default is 0.05]| 2 |
+|`--test`| STRING | Optional | specify to carry out dominant or recessive test [default is additive; argument can be `dominant` or `recessive`]| 2 |
+|`--chr`| INT| Optional| specify which chromosomes to test in step 2 (use for each chromosome to include)| 2 |
+|`--chrList` | STRING | Optional | Comma separated list of chromosomes to test in step 2| 2 |
+|`--range` | STRING | Optional | specify chromosome region for variants to test in step 2 [format=CHR:MINPOS-MAXPOS] | 2 |
+|`--minMAC`| FLOAT| Optional| flag to specify the minimum minor allele count (MAC) when testing variants [default is 5]. Variants with lower MAC are ignored.| 2 |
+|`--minINFO`| FLOAT| Optional| flag to specify the minimum imputation info score (IMPUTE/MACH R^2) when testing variants. Variants with lower info score are ignored.| 2 |
+|`--sex-specific` | STRING | Optional | to perform sex-specific analyses [either 'male'/'female']| Both |
+|`--af-cc`| FLAG | Optional| to output A1FREQ in case/controls separately in the step 2 result file| 2 |
+|`--no-split`|FLAG| Optional| flag to have summary statistics for all traits output in the same file| 2 |
+|`--starting-block`| INT| Optional| to start step 2 at a specific block/set number (useful if program crashes during a job)| 2 |
+|`--nauto`| INT| Optional| number of autosomal chromosomes (for non-human studies) [default is 22]| Both |
+|`--maxCatLevels`| INT| Optional| maximum number of levels for categorical covariates (for non-human studies) [default is 10]| Both |
+|`--niter`| INT| Optional| maximum number of iterations for logistic regression [default is 30]| Both |
+|`--maxstep-null`| INT| Optional| maximum step size for logistic model with Firth penalty under the null [default is 25]| Both |
+|`--maxiter-null`| INT| Optional| maximum number of iterations for logistic model with Firth penalty under the null [default is 1000]| Both |
+|`--par-region` | STRING | Optional | specify build code to determine bounds for PAR1/PAR2 regions (can be 'b36/b37/b38/hg18/hg19/hg38' or 'start,end' bp bounds of non-PAR region) [default is hg38]| Both |
+|`--force-qt`| FLAG | Optional | force QT run for binary traits| Both |
+|`--threads`| INT | Optional| number of computational threads to use [default=all-1]| Both |
+|`--debug`| FLAG | Optional | debug flag (for use by developers)| Both |
+|`--verbose`| FLAG | Optional| verbose screen output| Both |
+|`--version`| FLAG | Optional| print version number and exit| Both |
+|`--help`| FLAG | Optional| Prints usage and options list to screen| Both |
 
 When step 1 of **regenie** is run in low memory mode (i.e. using `--lowmem`), 
 temporary files are created on disk (using `--lowmem-prefix tmp_prefix` determines 
@@ -304,9 +311,9 @@ of **regenie** in parallel.
 
 ### Output
 
-| Option | Argument | Type | Description|
-|---|-------|------|----|
-|`--out`| FILE PREFIX| Required| Output files that depends on `--step`|
+| Option | Argument | Type | Description| Step |
+|---|-------|------|----|---|
+|`--out`| FILE PREFIX| Required| Output files that depends on `--step`| Both |
 
 A log file `file.log` of the output is generated.
 
