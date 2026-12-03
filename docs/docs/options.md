@@ -568,6 +568,12 @@ The ACAT test combines the p-values of the individual burden masks using the Cau
 (see ref. 14 [here](../overview/#fn:14)).
 The SBAT test is described into more detail [here](../overview/#sparse-burden-association-test).
 
+Approximate SBAT uses random draws. Use `--sbat-napprox` to set their
+number (default: 10). Regenie chooses a seed automatically for each run
+unless you provide an unsigned integer with `--seed`. The run log records
+the seed used. To reproduce an SBAT result, or a GENE_P result that includes
+SBAT, reuse the logged seed together with the same inputs and other options.
+
 If you only want to output the results for the joint tests (ignore the marginal tests), use `--joint-only`.
 
 
