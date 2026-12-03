@@ -827,6 +827,22 @@ The regenie call is
 
 The output format is the same as the [output file for quantitative and binary traits](#output), with the `BETA` column containing the estimated harzard ratio (on log scale).
 
+### Level-1 penalty grid in Step 1
+
+By default, the level-1 Cox ridge model chooses a penalty by cross-validation
+from a logarithmically spaced grid between the maximum penalty computed from
+the data and one millionth of that maximum.
+
+With `--t2e-l1-pi6`, the fit uses a different grid. For each candidate
+heritability `h2`, the penalty is `m * (1 - h2) / h2 * 6 / pi^2`, where
+`m` is the number of retained level-0 predictors. The default heritability
+candidates are `0.01, 0.25, 0.5, 0.75, 0.99`. These values are inputs to
+the penalty grid. Cross-validation still chooses among the resulting penalties.
+
+Consider this alternative if the default level-1 fit fails to converge in
+a smaller cohort. Inspect the convergence messages before using the
+resulting LOCO predictions.
+
 ## LD computation
 REGENIE can calculate LD between a group of variants on the same chromosome. 
 
