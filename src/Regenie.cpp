@@ -578,8 +578,11 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
       params->select_phenos = true;
       tmp_str_vec = string_split(vm["eventColList"].as<string>(),",");
       vector< string > tmp_str_vec_time = string_split(vm["phenoColList"].as<string>(),",");
+      if (tmp_str_vec_time.size() != tmp_str_vec.size())
+        throw "The --phenoColList and --eventColList options must have the same number of entries.";
       for( size_t i = 0; i < tmp_str_vec.size(); i++) {
-        files->t2e_map[tmp_str_vec_time[i]] = tmp_str_vec[i];
+        if (!files->t2e_map.emplace(tmp_str_vec_time[i], tmp_str_vec[i]).second)
+          throw "Time column '" + tmp_str_vec_time[i] + "' is repeated in --phenoColList. Use distinct column names.";
         for(auto cn : check_name(tmp_str_vec[i], sout))
           filters->pheno_colKeep_names[cn] = true;
       }
