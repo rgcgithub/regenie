@@ -2509,8 +2509,9 @@ void Data::compute_tests_mt(int const& chrom, vector<uint64> indices,vector< vec
         get_interaction_terms(isnp, thread_num, &pheno_data, &Gblock, block_info, nullHLM, &params, sout);
       }
 
-      // for QTs with non-sparse G: residualize and re-scale
-      if (!params.skip_cov_res && (params.trait_mode == 0) && !Gblock.thread_data[thread_num].is_sparse)
+      // MCC uses the residualized, scaled dense genotypes even for sparse variants.
+      if (!params.skip_cov_res && (params.trait_mode == 0) &&
+          (params.mcc_test || !Gblock.thread_data[thread_num].is_sparse))
         residualize_geno(pheno_data.new_cov, Gblock.Gmat.col(isnp), block_info, params);
       else block_info->scale_fac = 1;
 
