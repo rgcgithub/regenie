@@ -64,10 +64,14 @@ def check_mcc(binary):
             rows = {row["ID"]: row for row in csv.DictReader(results, delimiter=" ")}
 
     # Reference estimates from v3.6 for this deterministic fixture.
-    for variant, beta, logp in (("rare", 2.52524, 10.165), ("common", 0.227281, 2.28432)):
-        actual = rows[variant]
-        assert math.isclose(float(actual["BETA"]), beta, rel_tol=1e-4), actual
-        assert math.isclose(float(actual["LOG10P"]), logp, rel_tol=1e-4), actual
+    reference = {
+        "rare": (2.52524, 0.387061, 43.3565, 10.165),
+        "common": (0.227281, 0.0813283, 7.75688, 2.28432),
+    }
+    for variant, values in reference.items():
+        for column, expected in zip(("BETA", "SE", "CHISQ", "LOG10P"), values):
+            actual = float(rows[variant][column])
+            assert math.isclose(actual, expected, rel_tol=1e-4), rows[variant]
 
 
 if __name__ == "__main__":
