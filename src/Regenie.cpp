@@ -193,6 +193,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("apply-rerint", "apply Rank-Inverse Normal Transformation to residualized quantitative traits in step 2")
     ("apply-rerint-cov", "apply Rank-Inverse Normal Transformation to residualized quantitative traits and project covariates out in step 2")
     ("threads", "number of threads", cxxopts::value<int>(params->threads),"INT")
+    ("seed", "specify seed for random number generation", cxxopts::value<uint>(params->rng_seed),"UINT")
     ("pred", "file containing the list of predictions files from step 1", cxxopts::value<std::string>(files->blup_list_file),"FILE")
     ("ignore-pred", "skip reading predictions from step 1 (equivalent to linear/logistic regression with only covariates)")
     ("use-prs", "when using whole genome PRS step 1 output in '--pred'")
@@ -242,6 +243,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("vc-maxAAF", "maximum AAF for variants included in gene-based tests", cxxopts::value<double>(params->vc_maxAAF),"FLOAT(=1)")
     ("weights-col", "column index (1-based) for user-defined weights in annotation file", cxxopts::value<int>(params->vc_weight_col))
     ("joint", "comma spearated list of joint tests to perform", cxxopts::value<std::string>(params->burden),"STRING")
+    ("sbat-napprox", "number of random draws to use for approximate SBAT test", cxxopts::value<int>(params->nnls_napprox),"INT(=10)")
     ("singleton-carrier", "define singletons as variants with a single carrier in the sample")
     ("write-mask", "write masks in PLINK bed/bim/fam format")
     ("mask-lovo", "apply Leave-One-Variant-Out (LOVO) scheme when building masks (<set_name>,<mask_name>,<aaf_cutoff>)", cxxopts::value<std::string>(),"STRING")
@@ -321,7 +323,6 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("force-hc4", "use HC4 instead of HC3 robust SE for rare variant GxE test with quantitative traits")
     ("no-robust", "don't use robust SEs or HLM for GxE test")
     ("write-setlist", "file with list of masks to combine as sets", cxxopts::value<std::string>(files->new_sets),"FILE")
-    ("sbat-napprox", "number of random draws to use for approximate SBAT test", cxxopts::value<int>(params->nnls_napprox),"INT(=10)")
     ("sbat-adapt", "use adaptive strategy to compute p-value using fewer weights (k=2)")
     ("sbat-mtw", "re-use SBAT weights across all traits")
     ("sbat-verbose", "To output detailed SBAT test results")
@@ -337,7 +338,6 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("use-adam", "use ADAM to fit penalized logistic models")
     ("adam-mini", "use mini-batch for ADAM")
     ("ct", "analyze phenotypes as counts")
-    ("seed", "specify seed for random number generation", cxxopts::value<uint>(params->rng_seed))
     ("debug", "more verbose screen output for debugging purposes")
     ("mt", "run multi-trait tests")
     ("mcc", "apply MCC test for quantitative traits")
@@ -1578,8 +1578,7 @@ void print_usage_info(struct param const* params, struct in_files* files, mstrea
     sout << "   -approximate disk space needed : " << ram_int << ram_unit << endl;
   }
 
-  if(params->debug)
-    sout << " * rng seed : " << params->rng_seed << "\n";
+  sout << " * rng seed : " << params->rng_seed << "\n";
 }
 
 int chrStrToInt(const string& chrom, const int& nChrom) {
