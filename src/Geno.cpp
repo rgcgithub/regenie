@@ -938,9 +938,28 @@ uint32_t read_pvar(map<string, vector<uint64>>& index_map, geno_file_info* ext_f
   return index_map.size();
 }
 
+static vector<string> read_psam_header(Files& file) {
+  string line;
+  while (file.readLine(line)) {
+    removeCarriageReturn(line);
+    vector<string> columns = string_split(line, "\t ");
+    if (columns.empty())
+      throw "no blank lines should be before the header line in psam file.";
+    if (columns[0] == "#IID")
+      return columns;
+    if (columns[0] == "#FID") {
+      if ((columns.size() < 2) || (columns[1] != "IID"))
+        break;
+      return columns;
+    }
+  }
+  throw "header does not have the correct format.";
+}
+
 void read_psam(struct in_files* files, struct param* params, mstream& sout) {
 
-  int lineread = 0, sex_col = 0;
+  int lineread = 0;
+  size_t sex_col = 0;
   bool col_found = false;
   string line, tmp_id, fname;
   std::vector<int> sex;
@@ -953,23 +972,8 @@ void read_psam(struct in_files* files, struct param* params, mstream& sout) {
   sout << left << std::setw(20) << " * psam" << ": [" << fname << "] " << flush;
   myfile.openForRead(fname, sout);
 
-  while (myfile.readLine(line)) { // skip to main header line
-    removeCarriageReturn( line );
-    tmp_str_vec = string_split(line,"\t ");
-
-    if( tmp_str_vec.size() < 1 )
-      throw "no blank lines should be before the header line in psam file.";
-
-    if( tmp_str_vec[0] == "#IID" ) 
-      throw "invalid header (must start with #FID [not #IID]).";
-
-    if( tmp_str_vec[0] == "#FID" ) 
-      break;
-  }
-
-  // check header
-  if( (tmp_str_vec.size() < 2) || (tmp_str_vec[1] != "IID"))
-    throw "header does not have the correct format.";
+  tmp_str_vec = read_psam_header(myfile);
+  const size_t iid_col = tmp_str_vec[0] == "#FID" ? 1 : 0;
 
   // find if sex column is present
   auto scol = find(tmp_str_vec.begin(), tmp_str_vec.end(), "SEX");
@@ -979,10 +983,11 @@ void read_psam(struct in_files* files, struct param* params, mstream& sout) {
   while (myfile.readLine(line)) {
     tmp_str_vec = string_split(line,"\t ");
 
-    if( tmp_str_vec.size() < 3 )
-      throw "incorrectly formatted psam file at line " + to_string( lineread + 1 ) ;
+    if (tmp_str_vec.size() <= iid_col || (col_found && tmp_str_vec.size() <= sex_col))
+      throw "incorrectly formatted psam file at line " + to_string( lineread + 1 );
 
-    tmp_id = tmp_str_vec[0] + "_" + tmp_str_vec[1];
+    const string fid = iid_col == 0 ? "0" : tmp_str_vec[0];
+    tmp_id = fid + "_" + tmp_str_vec[iid_col];
 
     // check duplicates -- if not, store in map
     if (in_map(tmp_id, params->FID_IID_to_ind)) 
@@ -990,8 +995,8 @@ void read_psam(struct in_files* files, struct param* params, mstream& sout) {
 
     params->FID_IID_to_ind[ tmp_id ] = lineread;
     if(params->write_samples || params->write_masks) {
-      IDvec[0] = tmp_str_vec[0];
-      IDvec[1] = tmp_str_vec[1];
+      IDvec[0] = fid;
+      IDvec[1] = tmp_str_vec[iid_col];
       params->FIDvec.push_back(IDvec);
     }
 
@@ -1023,26 +1028,15 @@ uint32_t read_psam(struct ext_geno_info& ginfo, geno_file_info* ext_file_info, R
   if(!file_exists (fname)) fname.append(".gz");
   myfile.openForRead(fname, sout);
 
-  while (myfile.readLine(line)) { // skip to main header line
-    removeCarriageReturn( line );
-    tmp_str_vec = string_split(line,"\t ");
-    if( tmp_str_vec.size() < 1 )
-      throw "no blank lines should be before the header line in psam file.";
-    if( tmp_str_vec[0] == "#IID" ) 
-      throw "invalid header (must start with #FID [not #IID]).";
-    if( tmp_str_vec[0] == "#FID" ) 
-      break;
-  }
-
-  // check header
-  if( (tmp_str_vec.size() < 2) || (tmp_str_vec[1] != "IID"))
-    throw "header does not have the correct format.";
+  tmp_str_vec = read_psam_header(myfile);
+  const size_t iid_col = tmp_str_vec[0] == "#FID" ? 1 : 0;
 
   while (myfile.readLine(line)) {
     tmp_str_vec = string_split(line,"\t ");
-    if( tmp_str_vec.size() < 2 )
-      throw "incorrectly formatted psam file at line " + to_string( tmp_ids.size() + 1 ) ;
-    tmp_ids.push_back(tmp_str_vec[0] + "_" + tmp_str_vec[1]);
+    if (tmp_str_vec.size() <= iid_col)
+      throw "incorrectly formatted psam file at line " + to_string( tmp_ids.size() + 1 );
+    const string fid = iid_col == 0 ? "0" : tmp_str_vec[0];
+    tmp_ids.push_back(fid + "_" + tmp_str_vec[iid_col]);
   }
 
   myfile.closeFile();
