@@ -465,6 +465,38 @@ then
   print_err
 fi
 
+# time-to-event: samples with no phenotype should not affect the results
+(( i++ ))
+echo -e "==>Running test #$i"
+awk 'NR==1 {print "FID","IID","TIME","EVENT"} NR>1 && NR%3 {print $1,$2,exp($3/2),(NR%2)}' ${REGENIE_PATH}example/phenotype.txt > ${REGENIE_PATH}test/test_out_t2e.pheno
+awk 'NR>1 {print $1,$2}' ${REGENIE_PATH}test/test_out_t2e.pheno > ${REGENIE_PATH}test/test_out_t2e.keep
+
+for t2e_opts in "--coxscore-exact" "--firth" "--firth --approx" ""; do
+  rgcmd="--step 2 \
+    --t2e \
+    --ignore-pred \
+    --bed ${mntpt}example/example \
+    --covarFile ${mntpt}example/covariates.txt${fsuf} \
+    --phenoFile ${mntpt}test/test_out_t2e.pheno \
+    --phenoColList TIME \
+    --eventColList EVENT \
+    --bsize 200 \
+    $t2e_opts"
+
+  # run regenie
+  ./$regenie_bin $rgcmd --out ${mntpt}test/test_out_t2e
+  ./$regenie_bin $rgcmd --keep ${mntpt}test/test_out_t2e.keep --out ${mntpt}test/test_out_t2e_keep
+
+  if [ "`cat ${REGENIE_PATH}test/test_out_t2e_TIME.regenie | wc -l`" -ne 1001 ]; then
+    print_err
+  elif ! cmp --silent \
+    ${REGENIE_PATH}test/test_out_t2e_TIME.regenie \
+    ${REGENIE_PATH}test/test_out_t2e_keep_TIME.regenie
+  then
+    print_err
+  fi
+done
+
 ##############
 echo "SUCCESS: REGENIE build passed the tests!"
 # file cleanup

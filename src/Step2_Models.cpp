@@ -665,7 +665,7 @@ void compute_score_cox(int const& isnp, int const& snp_index, int const& chrom, 
     }
     T = (dt_thr->Gres.array() * m_ests.cox_MLE_NULL[i].residual.array() * mask.cast<double>()).sum();
     
-    dt_thr->denum(i) = m_ests.cox_MLE_NULL[i].res_var * (dt_thr->Gres.array()).pow(2).sum();
+    dt_thr->denum(i) = m_ests.cox_MLE_NULL[i].res_var * mask.select(dt_thr->Gres.array(), 0).square().sum();
     
     if (params.coxscore_exact) {
       sqrtWG = dt_thr->Gres.array() * (m_ests.cox_MLE_NULL[i].mu.array().sqrt()) * mask.cast<double>();

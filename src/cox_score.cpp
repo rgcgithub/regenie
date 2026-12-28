@@ -25,7 +25,7 @@ void cox_mle::setup(const survival_data& survivalData, const Eigen::MatrixXd& Xm
         beta = Eigen::VectorXd::Zero(p);
         eta = mask.select(offset_val, 0).matrix();
     }
-    eta_order = mask.select(survivalData.permute_mtx * eta, 0).matrix();
+    eta_order = survivalData.keep_sample_order.select(survivalData.permute_mtx * eta, 0).matrix();
     lambda0.resize(survivalData.n);
     mu.resize(survivalData.n);
     Y.resize(survivalData.n);
@@ -163,7 +163,7 @@ void cox_mle::cox_test_prep(const survival_data& survivalData, const Eigen::Matr
     Eigen::MatrixXd X1tWX1 = X1.transpose() * WX1;
     X1_X1WX1inv = X1 * X1tWX1.colPivHouseholderQr().inverse();
     
-    double res_mean = residual.mean();
-    // Compute the variance
-    res_var = (residual.array() - res_mean).square().sum() / (residual.size() - 1);
+    // Compute the variance (only use samples analyzed for the trait)
+    double res_mean = mask.select(residual.array(), 0).sum() / survivalData.neff;
+    res_var = mask.select(residual.array() - res_mean, 0).square().sum() / (survivalData.neff - 1);
 }
