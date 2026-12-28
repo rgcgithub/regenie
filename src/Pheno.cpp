@@ -1078,8 +1078,10 @@ void prep_run (struct in_files* files, struct filter* filters, struct param* par
   if (params->trait_mode == 3) {
     // check constant covariates
     // std::cout << "new_cov: " << pheno_data->new_cov.block(0,0,5,pheno_data->new_cov.cols());
-    RowVectorXd mu = pheno_data->new_cov.colwise().mean();
-    params->cov_sds = (pheno_data->new_cov.rowwise() - mu).colwise().norm().array() / sqrt(params->n_analyzed);
+    // center using only samples in the analysis (excluded samples stay at 0)
+    RowVectorXd mu = pheno_data->new_cov.colwise().sum() / params->n_analyzed;
+    pheno_data->new_cov -= filters->ind_in_analysis.cast<double>().matrix() * mu;
+    params->cov_sds = pheno_data->new_cov.colwise().norm().array() / sqrt(params->n_analyzed);
     std::vector<int> nonConstantColumns;
     for (int i = 0; i < pheno_data->new_cov.cols(); ++i) {
       if (params->cov_sds(i) > params->const_cov_cox_tol) {
