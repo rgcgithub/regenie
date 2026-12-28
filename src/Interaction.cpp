@@ -29,6 +29,7 @@
 #include "Geno.hpp"
 #include "survival_data.hpp"
 #include "cox_score.hpp"
+#include "cox_firth.hpp"
 #include "Step1_Models.hpp"
 #include "Step2_Models.hpp"
 #include "Pheno.hpp"
@@ -93,7 +94,7 @@ void get_interaction_terms(const int& isnp, const int& thread, struct phenodt* p
 
 
 
-// ---- RERI and ALLELE1 coding for flipped variants (binary traits) ----
+// ---- RERI and ALLELE1 coding for flipped variants (binary and time-to-event traits) ----
 // Matrix that maps the coefficients fitted on the minor allele (G' = 2 - G) to the
 // coefficients for ALLELE1: G and GxE change sign, and each E level gains 2 x its GxE
 // term. Coefficients are on the internal scale; s_E and s_GE are the output scales.
@@ -116,7 +117,7 @@ std::string print_int_line(int const& index, int const& ipheno, string const& he
   return buffer.str();
 }
 
-// RERI = OR11 - OR10 - OR01 + 1 for a 0/1 covariate E and one copy of the effect allele,
+// RERI = OR11 - OR10 - OR01 + 1 (HRs for time-to-event traits) for a 0/1 covariate E and one copy of the effect allele,
 // with a delta-method SE. b and V: coefficients (E, G, GxE) for ALLELE1 on the internal
 // scale (E in column 0, G in column 1, GxE in column 2) and their covariance.
 std::string print_reri(int const& index, int const& ipheno, string const& head, string const& model_type, string const& test_string, const Ref<const ArrayXd>& b, const Ref<const MatrixXd>& V, double const& s_E, double const& s_G, double const& s_GE, struct in_files const* files, variant_block* snp_data, vector<snp> const& snpinfo, struct param const* params){
@@ -145,6 +146,51 @@ std::string print_reri(int const& index, int const& ipheno, string const& head, 
   return buffer.str();
 }
 
+// Cox regression with covariates, E, G (ALLELE1) and G*E, fitted for each variant
+// (Firth-penalized with --firth). Wald tests for E, G and G*E, and RERI from the hazard ratios.
+void apply_interaction_tests_cox(const int& index, const int& isnp, string const& model_type, string const& test_string, struct phenodt* pheno_data, struct filter const* filters, struct in_files* files, struct geno_block* gblock, variant_block* snp_data, vector<snp> const& snpinfo, struct ests const* m_ests, struct param const* params){
+
+  bool use_firth = params->firth && !params->cox_nofirth;
+  string head = "";
+  if(!params->htp_out) head = print_sum_stats_head(index, snpinfo);
+
+  // [covariates, E, G, G*E]; the genotype is un-flipped so that G counts ALLELE1
+  VectorXd G = gblock->Gmat.col(isnp);
+  if(snp_data->flipped) G = (2 - G.array()).matrix();
+  MatrixXd Xmat (pheno_data->new_cov.rows(), pheno_data->new_cov.cols() + 3);
+  Xmat << pheno_data->new_cov, pheno_data->interaction_cov, G, (G.array() * pheno_data->interaction_cov.col(0).array()).matrix();
+
+  for(int i = 0; i < params->n_pheno; ++i ){
+    if( !params->pheno_pass(i) || snp_data->ignored_trait(i) ) continue;
+
+    if(params->firth) snp_data->is_corrected_inter(i) = true;
+
+    cox_firth cox_fit;
+    for(int trial = 0; (trial < 2) && !cox_fit.converge; trial++){ // 2nd trial: no step-halving tolerance, smaller steps, more iterations
+      cox_fit.setup(m_ests->survival_data_pheno[i], Xmat, m_ests->blups.col(i), Xmat.cols(), params->niter_max_firth * (1 + 4 * trial), params->niter_max_line_search, params->numtol_cox, trial ? 0 : params->numtol_cox_stephalf, params->numtol_beta_cox, trial ? params->maxstep / 5.0 : params->maxstep, use_firth, false);
+      cox_fit.fit(m_ests->survival_data_pheno[i], Xmat, m_ests->blups.col(i));
+    }
+    if(!cox_fit.converge) continue;
+
+    // coefficients (E, G, GxE) and their model-based covariance
+    ArrayXd b = cox_fit.beta.tail(3);
+    MatrixXd V = cox_fit.qrsd.inverse().bottomRightCorner(3, 3);
+    if(!(V.diagonal().minCoeff() > 0)) continue;
+
+    std::ostringstream buffer;
+    string labels[3] = {"-INT_" + filters->interaction_cov, "-INT_SNP", "-INT_SNPx" + filters->interaction_cov}; // E, G, G*E
+    for(int j = 0; j < 3; j++){
+      double tstat = b(j) * b(j) / V(j,j), logp;
+      get_logp(logp, tstat);
+      buffer << print_int_line(index, i, head, model_type, test_string, labels[j], b(j), sqrt(V(j,j)), tstat, logp, files, snp_data, snpinfo, params);
+    }
+    buffer << print_reri(index, i, head, model_type, test_string, b, V, 1, 1, 1, files, snp_data, snpinfo, params);
+    snp_data->sum_stats[i].append( buffer.str() );
+    if(params->firth) snp_data->test_fail_inter[i] = false;
+  }
+
+}
+
 /// Interaction tests
 void apply_interaction_tests(const int& index, const int& isnp, const int& thread, const Ref<const MatrixXd>& res, const Ref<const RowVectorXd>& sd_yres, string const& model_type, string const& test_string, struct phenodt* pheno_data, HLM& nullHLM, struct filter const* filters, struct in_files* files, struct geno_block* gblock, variant_block* snp_data, vector<snp> const& snpinfo, struct ests* m_ests, struct f_ests* fest, struct param const* params, mstream& sout){
 
@@ -154,6 +200,8 @@ void apply_interaction_tests(const int& index, const int& isnp, const int& threa
     apply_interaction_tests_bt(index, isnp, thread, model_type, test_string, pheno_data, filters, files, gblock, snp_data, snpinfo, m_ests, fest, params, sout);
   else if((params->trait_mode==0) && snp_data->fitHLM)
     apply_interaction_tests_HLM(index, isnp, thread, res, sd_yres, model_type, test_string, pheno_data, nullHLM, filters, files, gblock, snp_data, snpinfo, params, sout);
+  else if(params->trait_mode==3)
+    apply_interaction_tests_cox(index, isnp, model_type, test_string, pheno_data, filters, files, gblock, snp_data, snpinfo, m_ests, params);
   else if(params->trait_mode==0)
     apply_interaction_tests_qt(index, isnp, thread, res, sd_yres, model_type, test_string, pheno_data, filters, files, gblock, snp_data, snpinfo, params, sout);
 

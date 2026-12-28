@@ -300,7 +300,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("skip-scaleG", "compute LD matrix based on unscaled genotypes")
     ("sparse-thr", "threshold used to sparsify the LD matrix", cxxopts::value<double>(params->ld_sparse_thr),"FLOAT(=0)")
     ("print-vcov", "print variance-covariance matrix for interaction test to file")
-    ("reri", "with --interaction on a binary trait and a 0/1 covariate, also output the relative excess risk due to interaction (RERI) per copy of ALLELE1 and of ALLELE0 (implies --no-condtl)")
+    ("reri", "with --interaction on a binary or time-to-event trait and a 0/1 covariate, also output the relative excess risk due to interaction (RERI) per copy of ALLELE1 and of ALLELE0 (implies --no-condtl)")
     ;
 
   // extra options
@@ -1210,8 +1210,8 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     //params->use_max_bsize = params->mask_loo;
     if( (params->trait_mode==2) && params->w_interaction)
       throw "cannot use interaction tests with count phenotypes.";
-    if( (params->trait_mode==3) && params->w_interaction)
-      throw "cannot use interaction tests with time-to-event phenotypes.";
+    if( (params->trait_mode==3) && params->w_interaction && !params->reri)
+      throw "cannot use interaction tests with time-to-event phenotypes (except with --reri).";
     if( params->interaction_prs && !(vm.count("use-prs") || vm.count("pred")) )
       throw "must supply step 1 predictions.";
 
