@@ -25,29 +25,30 @@ Full documentation for the **regenie** can be found [here](https://rgcgithub.git
 
 ## This fork: `--reri` (relative excess risk due to interaction)
 
-This branch is regenie v4.1.3.1 plus an additive-scale interaction output for binary traits (version string `4.1.3.1.gz-reri`). A Docker build is in `Dockerfile` and `reri/`; the diff against upstream is `reri/regenie-4.1.3.1-reri.patch`.
+This branch is regenie v4.1.3.1 plus an additive-scale interaction output for binary (`--bt`) and time-to-event (`--t2e`, Cox) traits (version string `4.1.3.1.gz-reri`). The Docker build is in `reri/` (image `manu148/regenie-reri:4.1.3.1-reri2-cox`); the diff against upstream is `reri/regenie-4.1.3.1-reri.patch`.
 
 ### What changed relative to upstream regenie
 
-1. **New option `--reri`** (step 2). It needs a binary trait (`--bt`) and `--interaction <E>` with a single covariate E coded 0/1. It implies `--no-condtl` and adds two rows per variant to the interaction output, next to the usual rows (`ADD-INT_SNP`, `ADD-INT_SNPx<E>`, `ADD-INT_2DF`):
+1. **New option `--reri`** (step 2). It needs a binary trait (`--bt`) or a time-to-event trait (`--t2e`) and `--interaction <E>` with a single covariate E coded 0/1. It implies `--no-condtl` and adds two rows per variant to the interaction output, next to the usual rows (`ADD-INT_SNP`, `ADD-INT_SNPx<E>`, `ADD-INT_2DF`):
    - `ADD-INT_RERI`: RERI per copy of ALLELE1
    - `ADD-INT_RERI_A0`: RERI per copy of ALLELE0
 
-   Regenie stops with an error if the trait is not binary, E is not a single 0/1 covariate, or E is categorical or a SNP/PRS.
-2. **Allele-coding fix for binary traits with `--no-condtl`.** When ALLELE1 is the major allele, regenie fits the minor allele internally. `ADD-INT_<E>` was then printed with the wrong sign (non-Firth) or for the other allele (Firth). It is now the E effect for ALLELE1, like the other rows, and `--print-vcov` output is also for ALLELE1. All other output rows are unchanged.
+   Regenie stops with an error if the trait is not binary or time-to-event, E is not a single 0/1 covariate, or E is categorical or a SNP/PRS.
+2. **Cox models (`--t2e`).** For each variant regenie fits one Cox model `covariates + b_E*E + b_G*G + b_GE*(G x E)` (G is the ALLELE1 dosage, step 1 predictions as offset, Breslow ties as in regenie's Cox score test) and prints `ADD-INT_<E>`, `ADD-INT_SNP`, `ADD-INT_SNPx<E>` (log hazard ratios, model-based Wald SEs) and the two RERI rows (no `ADD-INT_2DF` row). With `--firth` the partial likelihood is Firth-penalized for every variant (unless `--coxnofirth`); SEs come from the unpenalized information at the penalized estimates. Without `--firth`, a huge |BETA| with a huge SE means separation (e.g. no events in a G x E cell): use `--firth` for rare variants. `--print-vcov` and `--approx` are ignored for `--t2e`, and every variant gets a full Cox fit. Plain `--t2e --interaction` without `--reri` is still an error.
+3. **Allele-coding fix for binary traits with `--no-condtl`.** When ALLELE1 is the major allele, regenie fits the minor allele internally. `ADD-INT_<E>` was then printed with the wrong sign (non-Firth) or for the other allele (Firth). It is now the E effect for ALLELE1, like the other rows, and `--print-vcov` output is also for ALLELE1. All other output rows are unchanged.
 
 ### How RERI is computed
 
-Regenie fits the logistic model `logit P(Y=1) = covariates + b_E*E + b_G*G + b_GE*(G x E)`, where G is the dosage of ALLELE1 and E is 0/1. Set `OR01 = exp(b_E)`, `OR10 = exp(b_G)` and `OR11 = exp(b_E + b_G + b_GE)`, the odds ratios against the G = 0, E = 0 group for one copy of ALLELE1. Then
+Regenie fits the logistic model `logit P(Y=1) = covariates + b_E*E + b_G*G + b_GE*(G x E)` (for `--t2e`, the Cox model with the same linear predictor), where G is the dosage of ALLELE1 and E is 0/1. Set `OR01 = exp(b_E)`, `OR10 = exp(b_G)` and `OR11 = exp(b_E + b_G + b_GE)`, the odds ratios against the G = 0, E = 0 group for one copy of ALLELE1. Then
 
     RERI = OR11 - OR10 - OR01 + 1
 
 RERI = 0 means no interaction on the additive scale (the joint excess odds ratio equals the sum of the two single excesses). The usual `ADD-INT_SNPx<E>` row tests `b_GE = 0`, i.e. interaction on the multiplicative (odds-ratio) scale. The two can disagree. RERI > 0 means the combined effect exceeds additivity.
 
-The SE comes from the delta method: with gradient `g = (OR11 - OR01, OR11 - OR10, OR11)` over `(b_E, b_G, b_GE)` and their covariance matrix V, `Var(RERI) = g' V g`. The test statistic is `CHISQ = (RERI/SE)^2` on 1 df, and `LOG10P` follows from it. Regenie's usual robust covariance is used; with `--firth`, V is the Wald covariance at the Firth estimates. If any coefficient is extreme (|b| >= 30) or the variance is not positive, BETA/SE are written as -1.
+The SE comes from the delta method: with gradient `g = (OR11 - OR01, OR11 - OR10, OR11)` over `(b_E, b_G, b_GE)` and their covariance matrix V, `Var(RERI) = g' V g`. The test statistic is `CHISQ = (RERI/SE)^2` on 1 df, and `LOG10P` follows from it. For `--bt`, regenie's usual robust covariance is used; with `--firth`, V is the Wald covariance at the Firth estimates. For `--t2e`, V is the model-based inverse information of the Cox fit. If any coefficient is extreme (|b| >= 30) or the variance is not positive, BETA/SE are written as -1.
 
 Notes:
-- RERI is on the odds-ratio scale (it approximates a risk-ratio RERI only for rare outcomes).
+- RERI is on the odds-ratio scale (it approximates a risk-ratio RERI only for rare outcomes). For `--t2e` the same formula is applied to hazard ratios (`HR11 - HR10 - HR01 + 1`). This is the usual approximation: HR-based RERI is not an exact risk-ratio identity, and it depends on the follow-up time over which the hazards are proportional.
 - It is per copy of the allele (additive coding of G), not for a homozygous genotype.
 - `ADD-INT_RERI_A0` is the same quantity with ALLELE0 as the effect allele (G0 = 2 - G1).
 - Testing `RERI = 0` is not the same as testing `b_GE = 0`; run both if you want both scales.
@@ -60,6 +61,15 @@ Notes:
       --pred step1_pred.list --out out
 
 E must be a column of the covariate file but not listed in `--covarColList`. The RERI rows appear in the `TEST` column of the output file.
+
+Time-to-event (Cox) version, e.g. age at onset with an event indicator (1 = event, 0 = censored):
+
+    regenie --step 2 --t2e --pgen chunk --phenoFile pheno.txt \
+      --phenoColList age_onset --eventColList onset \
+      --covarFile covar.txt --covarColList sex,PC1,PC2 \
+      --interaction E --reri --firth --pred step1_pred.list --out out
+
+Without step 1 predictions use `--ignore-pred`. The output file is `out_age_onset.regenie`. `test/reri_cox_sim.py` checks this against reference Cox fits on simulated data.
 
 ## Citation 
 Mbatchou, J., Barnard, L., Backman, J. et al. Computationally efficient whole-genome regression for quantitative and binary traits. Nat Genet 53, 1097–1103 (2021). https://doi.org/10.1038/s41588-021-00870-7

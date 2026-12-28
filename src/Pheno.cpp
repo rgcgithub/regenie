@@ -1133,8 +1133,8 @@ void prep_run (struct in_files* files, struct filter* filters, struct param* par
     params->n_tests_per_variant += 3; // marginal + inter + joint
     params->int_add_extra_term = add_square_term(pheno_data->interaction_cov);
     if(params->reri){
-      if( (params->trait_mode != 1) || params->interaction_cat || params->interaction_snp || params->interaction_prs || (params->ncov_interaction != 1) || params->int_add_extra_term )
-        throw "--reri requires a binary trait and a 0/1 interacting covariate (--interaction)";
+      if( (params->trait_mode != 1 && params->trait_mode != 3) || params->interaction_cat || params->interaction_snp || params->interaction_prs || (params->ncov_interaction != 1) || params->int_add_extra_term )
+        throw "--reri requires a binary or time-to-event trait and a 0/1 interacting covariate (--interaction)";
       if( ((pheno_data->interaction_cov.array() != 0) && (pheno_data->interaction_cov.array() != 1)).any() )
         throw "--reri requires the interacting covariate to be coded 0/1";
     }
