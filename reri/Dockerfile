@@ -1,5 +1,5 @@
 # regenie v4.1.3.1 with --reri (RERI for GxE with a 0/1 covariate, binary and time-to-event traits)
-# Build:  docker build --platform linux/amd64 -t manu148/regenie-reri:4.1.3.1-reri2-cox reri/
+# Build:  docker build --platform linux/amd64 -t manu148/regenie-reri:4.1.3.1-reri3-counts reri/
 ARG BASE=ubuntu:24.04
 
 FROM ${BASE} AS build
@@ -50,7 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build /usr/local/bin/regenie /usr/local/bin/regenie
 COPY --from=build /src/regenie-4.1.3.1/LICENSE /src/regenie-4.1.3.1-reri.patch /opt/regenie-reri/
 LABEL org.opencontainers.image.title="regenie with --reri (binary and Cox)" \
-      org.opencontainers.image.version="4.1.3.1-reri2-cox" \
+      org.opencontainers.image.version="4.1.3.1-reri3-counts" \
       org.opencontainers.image.source="https://github.com/rgcgithub/regenie" \
       org.opencontainers.image.licenses="MIT"
 CMD ["/bin/bash"]

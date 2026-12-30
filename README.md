@@ -25,7 +25,7 @@ Full documentation for the **regenie** can be found [here](https://rgcgithub.git
 
 ## This fork: `--reri` (relative excess risk due to interaction)
 
-This branch is regenie v4.1.3.1 plus an additive-scale interaction output for binary (`--bt`) and time-to-event (`--t2e`, Cox) traits (version string `4.1.3.1.gz-reri`). The Docker build is in `reri/` (image `manu148/regenie-reri:4.1.3.1-reri2-cox`); the diff against upstream is `reri/regenie-4.1.3.1-reri.patch`.
+This branch is regenie v4.1.3.1 plus an additive-scale interaction output for binary (`--bt`) and time-to-event (`--t2e`, Cox) traits (version string `4.1.3.1.gz-reri`). The Docker build is in `reri/` (image `manu148/regenie-reri:4.1.3.1-reri3-counts`); the diff against upstream is `reri/regenie-4.1.3.1-reri.patch`.
 
 ### What changed relative to upstream regenie
 
@@ -35,7 +35,8 @@ This branch is regenie v4.1.3.1 plus an additive-scale interaction output for bi
 
    Regenie stops with an error if the trait is not binary or time-to-event, E is not a single 0/1 covariate, or E is categorical or a SNP/PRS.
 2. **Cox models (`--t2e`).** For each variant regenie fits one Cox model `covariates + b_E*E + b_G*G + b_GE*(G x E)` (G is the ALLELE1 dosage, step 1 predictions as offset, Breslow ties as in regenie's Cox score test) and prints `ADD-INT_<E>`, `ADD-INT_SNP`, `ADD-INT_SNPx<E>` (log hazard ratios, model-based Wald SEs) and the two RERI rows (no `ADD-INT_2DF` row). With `--firth` the partial likelihood is Firth-penalized for every variant (unless `--coxnofirth`); SEs come from the unpenalized information at the penalized estimates. Without `--firth`, a huge |BETA| with a huge SE means separation (e.g. no events in a G x E cell): use `--firth` for rare variants. `--print-vcov` and `--approx` are ignored for `--t2e`, and every variant gets a full Cox fit. Plain `--t2e --interaction` without `--reri` is still an error.
-3. **Allele-coding fix for binary traits with `--no-condtl`.** When ALLELE1 is the major allele, regenie fits the minor allele internally. `ADD-INT_<E>` was then printed with the wrong sign (non-Firth) or for the other allele (Firth). It is now the E effect for ALLELE1, like the other rows, and `--print-vcov` output is also for ALLELE1. All other output rows are unchanged.
+3. **`--print-cell-counts`** (step 2, with `--interaction <E>`, E coded 0/1). Writes a companion file `<out>_<pheno>.cellcounts` (`.gz` with `--gz`) with one row per variant that is tested, and leaves the `.regenie` output byte-identical. See below.
+4. **Allele-coding fix for binary traits with `--no-condtl`.** When ALLELE1 is the major allele, regenie fits the minor allele internally. `ADD-INT_<E>` was then printed with the wrong sign (non-Firth) or for the other allele (Firth). It is now the E effect for ALLELE1, like the other rows, and `--print-vcov` output is also for ALLELE1. All other output rows are unchanged.
 
 ### How RERI is computed
 
@@ -70,6 +71,24 @@ Time-to-event (Cox) version, e.g. age at onset with an event indicator (1 = even
       --interaction E --reri --firth --pred step1_pred.list --out out
 
 Without step 1 predictions use `--ignore-pred`. The output file is `out_age_onset.regenie`. `test/reri_cox_sim.py` checks this against reference Cox fits on simulated data.
+
+### Cell counts for the interaction test (`--print-cell-counts`)
+
+Sparse cells make interaction estimates (and RERI in particular) unstable, so regenie can report the counts it used. The file has `CHROM GENPOS ID ALLELE0 ALLELE1` and then, for each cell, five columns named `<OUTCOME>_E<e>_<col>`:
+
+- `OUTCOME` is `CASE`/`CTRL` for `--bt`, `EVENT`/`CENS` for `--t2e` (use it with `--reri`), and `ALL` for `--qt` (no outcome axis: 2 cells instead of 4). `E0`/`E1` are the two levels of the interaction covariate.
+- `G0`, `G1`, `G2`: samples whose ALLELE1 dosage is `< 0.5`, in `[0.5, 1.5)` and `>= 1.5`. These are the same cut-offs regenie uses for its genotype counts (`--htp`). Dosage 0.49 is class 0, 0.51 is class 1, 1.49 is class 1, 1.51 is class 2.
+- `MISS`: samples with a missing genotype. Regenie mean-imputes these into the model, so they are in the analysed N but not in `G0`/`G1`/`G2`; `G0+G1+G2+MISS` summed over the cells is the number of samples analysed for that trait.
+- `DS`: sum of the dosages of the non-missing samples in the cell (3 decimals). It tells clean heterozygotes from dosages clustered near a cut-off.
+
+The counts are for the same samples as the test (after the trait, covariate and `--keep`/`--remove` masks) and the raw genotypes before mean-imputation, in ALLELE1 coding as in the `.regenie` file. A variant that is filtered out of the main output (MAC, INFO, ...) has no row; a variant whose test fails or is skipped for one trait still has one. X chromosome non-PAR variants use the same cut-offs on the stored dosage, without sex-specific handling. The covariate must be a single 0/1 column: regenie stops with an error for categorical or continuous covariates, `--interaction-snp`, `--interaction-prs`, `--build-mask` and set-based tests. The file is a companion rather than extra columns in `.regenie` because the interaction output has several rows per variant (6 in a `--t2e --reri` run) and the counts belong to the variant, and because the `.regenie` column set is parsed downstream.
+
+    regenie --step 2 --bt --pgen chunk --phenoFile pheno.txt --phenoColList Y \
+      --covarFile covar.txt --covarColList age,sex,PC1 --interaction E \
+      --reri --print-cell-counts --pred step1_pred.list --out out
+    # -> out_Y.regenie and out_Y.cellcounts
+
+`test/cell_counts_sim.py` checks the counts against an independent recomputation on simulated pgen dosages.
 
 ## Citation 
 Mbatchou, J., Barnard, L., Backman, J. et al. Computationally efficient whole-genome regression for quantitative and binary traits. Nat Genet 53, 1097–1103 (2021). https://doi.org/10.1038/s41588-021-00870-7

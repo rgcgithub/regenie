@@ -11,6 +11,198 @@ index b874c33..5a0e336 100755
  
  if("${UNAME_S}" STREQUAL "Linux")
    find_package(OpenMP REQUIRED)
+diff --git a/src/Data.cpp b/src/Data.cpp
+index dfca59a..0c07de6 100755
+--- a/src/Data.cpp
++++ b/src/Data.cpp
+@@ -2034,6 +2034,19 @@ void Data::setup_output(Files* ofile, string& out, std::vector<std::shared_ptr<F
+ 
+ }
+ 
++// companion file for --print-cell-counts: one per trait, since the cells depend on the trait's mask
++void Data::setup_cellcount_output(std::vector<std::shared_ptr<Files>>& ofile_cc){
++
++  ofile_cc.resize( params.n_pheno );
++  for(int i = 0; i < params.n_pheno; i++) {
++    if( !params.pheno_pass(i) ) continue;
++    ofile_cc[i] = std::make_shared<Files>();
++    ofile_cc[i]->openForWrite( files.out_file + "_" + files.pheno_names[i] + ".cellcounts" + (params.gzOut ? ".gz" : ""), sout );
++    (*ofile_cc[i]) << print_cell_counts_header(&params);
++  }
++
++}
++
+ void Data::print_test_info(){
+ 
+   if(params.getCorMat) { params.with_flip = false; return; }
+@@ -2250,6 +2263,8 @@ void Data::test_snps_fast() {
+   print_usage_info(&params, &files, sout);
+   print_test_info();
+   setup_output(&ofile, out, ofile_split, out_split); // result file
++  vector < std::shared_ptr<Files> > ofile_cc; // --print-cell-counts
++  if(params.cell_counts) setup_cellcount_output(ofile_cc);
+   if(params.w_interaction && (params.trait_mode==0) && !params.no_robust && !params.force_robust) 
+     nullHLM.prep_run(&pheno_data, &params);
+   if(params.trait_mode) set_nullreg_mat();
+@@ -2347,6 +2362,10 @@ void Data::test_snps_fast() {
+             ofile << snp_data.sum_stats[j]; // add test info
+         }
+ 
++        if(params.cell_counts) // one row per variant and trait, whether or not the test ran
++          for(int j = 0; j < params.n_pheno; ++j)
++            if( params.pheno_pass(j) ) (*ofile_cc[j]) << print_cell_counts(snp_data.snp_index, j, snpinfo, snp_data.cell_counts);
++
+       }
+ 
+       snp_tally.snp_count += bs;
+@@ -2371,6 +2390,8 @@ void Data::analyze_block(int const& chrom, int const& n_snps, tally* snp_tally,
+   std::iota(indices.begin(), indices.end(), start);
+ 
+   readChunk(indices, chrom, snp_data_blocks, insize, outsize, all_snps_info);
++  if(params.cell_counts)
++    for(int i = 0; i < n_snps; i++) all_snps_info[i].snp_index = indices[i];
+ 
+   // analyze using openmp
+   compute_tests_mt(chrom, indices, snp_data_blocks, insize, outsize, all_snps_info);
+diff --git a/src/Data.hpp b/src/Data.hpp
+index 774f745..b3b2c1e 100755
+--- a/src/Data.hpp
++++ b/src/Data.hpp
+@@ -113,6 +113,7 @@ class Data {
+     void compute_res_bin(int const&);
+     void compute_res_count(int const&);
+     void compute_res_cox(int const&);
++    void setup_cellcount_output(std::vector<std::shared_ptr<Files>>&);
+     void setup_output(Files*,std::string&,std::vector<std::shared_ptr<Files>>&,std::vector<std::string>&);
+ 
+     // step 2 using multithreading in eigen
+diff --git a/src/Geno.cpp b/src/Geno.cpp
+index 321731b..11cd33e 100644
+--- a/src/Geno.cpp
++++ b/src/Geno.cpp
+@@ -27,6 +27,7 @@
+ #include "Regenie.hpp"
+ #include "Files.hpp"
+ #include "Geno.hpp"
++#include "Step2_Models.hpp"
+ #include "db/sqlite3.hpp"
+ 
+ using namespace std;
+@@ -2077,6 +2078,7 @@ void readChunkFromBGENFileToG(vector<uint64> const& indices, const int& chrom, v
+ 
+     if( params->htp_out ) 
+       compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
++      if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
+ 
+     // for SPA switch effect allele to minor allele
+     flip_geno(total, Geno, snp_data, params);
+@@ -2354,6 +2356,7 @@ void parseSnpfromBGEN(const int& isnp, const int &chrom, vector<uchar>* geno_blo
+ 
+   if( params->htp_out ) 
+     compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
++    if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
+ 
+   // for SPA switch effect allele to minor allele
+   flip_geno(total, Geno, snp_data, params);
+@@ -2502,6 +2505,7 @@ void parseSnpfromBed(const int& isnp, const int &chrom, const vector<uchar>& bed
+ 
+   if( params->htp_out ) 
+     compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
++    if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
+ 
+   // for SPA switch effect allele to minor allele
+   flip_geno(total, Geno, snp_data, params);
+@@ -2660,6 +2664,7 @@ void readChunkFromPGENFileToG(vector<uint64> const& indices, const int &chrom, s
+ 
+     if( params->htp_out )
+       compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
++      if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
+     
+     // for SPA switch effect allele to minor allele
+     flip_geno(total, Geno, snp_data, params);
+@@ -2870,6 +2875,7 @@ void prep_snp_stats(variant_block* snp_data, struct param const* params){
+   snp_data->ns_case = ArrayXi::Zero(params->n_pheno);
+   snp_data->ns_control= ArrayXi::Zero(params->n_pheno);
+   snp_data->genocounts = MatrixXi::Zero(6, params->n_pheno);
++  if(params->cell_counts) snp_data->cell_counts = MatrixXd::Zero(5 * (params->trait_mode == 0 ? 2 : 4), params->n_pheno);
+   snp_data->ignored = false;
+   snp_data->skip_int = false;
+   snp_data->fitHLM = false;
+@@ -2982,6 +2988,51 @@ void compute_genocounts(bool const& binary_mode, bool const& non_par, double con
+   }
+ }
+ 
++// Counts per (outcome, E) cell and trait on the raw ALLELE1 dosage (before mean-imputation and flipping):
++// genotype class by the same cut-offs as the genocounts above (>=1.5 -> 2, >=0.5 -> 1, else 0),
++// missing genotypes, and the sum of dosages over the non-missing samples. 5 rows per cell.
++void compute_cell_counts(const Ref<const ArrayXd>& Geno, std::vector<std::vector<Eigen::ArrayXi>> const& cell_indices, MatrixXd& counts){
++
++  for(size_t ph = 0; ph < cell_indices.size(); ph++)
++    for(size_t c = 0; c < cell_indices[ph].size(); c++)
++      for(int k = 0; k < cell_indices[ph][c].size(); k++){
++        double val = Geno( cell_indices[ph][c](k) );
++        if(val < 0) counts(5*c + 3, ph)++;
++        else {
++          counts(5*c + (val >= 1.5 ? 2 : (val >= 0.5 ? 1 : 0)), ph)++;
++          counts(5*c + 4, ph) += val;
++        }
++      }
++
++}
++
++// one row for the companion file: CHROM GENPOS ID ALLELE0 ALLELE1 then, for each cell, G0 G1 G2 MISS DS
++std::string print_cell_counts(const int& index, const int& ph, vector<snp> const& snpinfo, MatrixXd const& counts){
++
++  std::ostringstream buffer;
++  buffer << print_sum_stats_head(index, snpinfo);
++  for(int r = 0; r < counts.rows(); r++){
++    if(r % 5 == 4) buffer << std::fixed << std::setprecision(3) << counts(r, ph) << (r + 1 < counts.rows() ? " " : "\n");
++    else buffer << (long long) counts(r, ph) << " ";
++  }
++  return buffer.str();
++
++}
++
++std::string print_cell_counts_header(struct param const* params){
++
++  vector<string> groups = (params->trait_mode == 1) ? vector<string>{"CASE", "CTRL"} : (params->trait_mode == 3) ? vector<string>{"EVENT", "CENS"} : vector<string>{"ALL"};
++  std::ostringstream buffer;
++  buffer << "CHROM GENPOS ID ALLELE0 ALLELE1";
++  for(auto const& g : groups)
++    for(int e = 0; e < 2; e++)
++      for(const char* s : {"G0", "G1", "G2", "MISS", "DS"})
++        buffer << " " << g << "_E" << e << "_" << s;
++  buffer << "\n";
++  return buffer.str();
++
++}
++
+ // for each trait
+ void update_genocounts(bool const& bt_mode, bool const& non_par, Ref<VectorXi> genocounts, const Eigen::Ref<const Eigen::ArrayXi>& sex, const Eigen::Ref<const Eigen::ArrayXd>& Geno, std::vector<Eigen::ArrayXi> const& cc_indices){
+   int miss_cases = 0, miss_controls = 0;
+diff --git a/src/Geno.hpp b/src/Geno.hpp
+index 11b1849..a7b7467 100644
+--- a/src/Geno.hpp
++++ b/src/Geno.hpp
+@@ -110,6 +110,8 @@ struct variant_block {
+   Eigen::ArrayXi ns, ns_case, ns_control, nmales, ns_case_adj;
+   Eigen::ArrayXd af, af_case, af_control, mac, info, cf_burden;
+   Eigen::MatrixXi genocounts;
++  uint64 snp_index = 0; // position in the variant list (set with --print-cell-counts)
++  Eigen::MatrixXd cell_counts; // --print-cell-counts: 5 rows per cell (G=0,1,2, missing, dosage sum) x trait
+   ArrayXb ignored_trait;
+   ArrayXb test_fail;
+   ArrayXb is_corrected; // for firth/spa
+@@ -198,6 +200,9 @@ void reset_stats(variant_block*,struct param const&);
+ void update_trait_counts(int const&,double const&,double const&,int const&,double const&,variant_block*,const Eigen::Ref<const MatrixXb>&);
+ void update_genocounts(bool const&,int const&,int const&,Eigen::MatrixXd&,const Eigen::Ref<const MatrixXb>&,const Eigen::Ref<const Eigen::MatrixXd>&);
+ void compute_genocounts(bool const&,bool const&,double const&,const Eigen::Ref<const Eigen::ArrayXd>&,Eigen::Ref<Eigen::MatrixXi>,const Eigen::Ref<const Eigen::ArrayXi>&,std::vector<std::vector<Eigen::ArrayXi>> const&);
++void compute_cell_counts(const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<std::vector<Eigen::ArrayXi>> const&,Eigen::MatrixXd&);
++std::string print_cell_counts(const int&,const int&,std::vector<snp> const&,Eigen::MatrixXd const&);
++std::string print_cell_counts_header(struct param const*);
+ void update_genocounts(bool const&,bool const&,Eigen::Ref<Eigen::VectorXi>,const Eigen::Ref<const Eigen::ArrayXi>&,const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<Eigen::ArrayXi> const&);
+ void update_genocounts_sp(bool const&,bool const&,Eigen::Ref<Eigen::VectorXi>,const Eigen::Ref<const Eigen::ArrayXi>&,const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<Eigen::ArrayXi> const&);
+ void update_af_cc(int const&,double const&,variant_block*,const Eigen::Ref<const MatrixXb>&,const Eigen::Ref<const Eigen::MatrixXd>&);
 diff --git a/src/Interaction.cpp b/src/Interaction.cpp
 index ad5d41a..ba5ad6e 100644
 --- a/src/Interaction.cpp
@@ -235,10 +427,42 @@ index e2cd116..43f8b9e 100644
  
  
 diff --git a/src/Pheno.cpp b/src/Pheno.cpp
-index f5260db..0955ff1 100644
+index f5260db..d355e5a 100644
 --- a/src/Pheno.cpp
 +++ b/src/Pheno.cpp
-@@ -1132,6 +1132,12 @@ void prep_run (struct in_files* files, struct filter* filters, struct param* par
+@@ -840,6 +840,31 @@ void setMasks(struct param* params, struct filter* filters, struct phenodt* phen
+ }
+ 
+ 
++// samples in each (outcome, E) cell for each trait, using the final masks. Cell = 2 * outcome + E,
++// with outcome = case/event (0) or control/censored (1); QTs have one outcome group.
++void set_cell_indices(struct in_files const* files, struct filter* filters, struct param const* params, struct phenodt const* pheno_data){
++
++  ArrayXb E = pheno_data->interaction_cov.col(0).array() == 1;
++  filters->cell_indices.assign(files->pheno_names.size(), std::vector<Eigen::ArrayXi>());
++
++  for(size_t i = 0; i < files->pheno_names.size(); i++){
++    if( !params->pheno_pass(i) || ((params->trait_mode == 3) && !in_map(files->pheno_names[i], files->t2e_map)) ) continue;
++    ArrayXb mask = pheno_data->masked_indivs.col(i).array();
++    size_t i_y = i; // column holding the outcome (the event column for time-to-event traits)
++    if(params->trait_mode == 3) i_y = std::distance(files->pheno_names.begin(), std::find(files->pheno_names.begin(), files->pheno_names.end(), files->t2e_map.at(files->pheno_names[i])));
++    vector<ArrayXb> groups;
++    if(params->trait_mode == 0) groups.push_back(mask);
++    else {
++      ArrayXb y = pheno_data->phenotypes_raw.col(i_y).array() == 1;
++      groups = {mask && y, mask && !y};
++    }
++    for(auto const& g : groups)
++      for(int e = 0; e < 2; e++)
++        filters->cell_indices[i].push_back( get_true_indices(g && (E == (e == 1))) );
++  }
++
++}
++
+ void print_cc_info(struct param* params, struct in_files* files, struct phenodt* pheno_data, std::vector<std::vector<Eigen::ArrayXi>>& case_control_indices, mstream& sout){
+ 
+   params->pheno_counts = MatrixXi::Constant(files->pheno_names.size(), 2, 0);
+@@ -1132,6 +1157,17 @@ void prep_run (struct in_files* files, struct filter* filters, struct param* par
      params->ncov_interaction = pheno_data->interaction_cov.cols();
      params->n_tests_per_variant += 3; // marginal + inter + joint
      params->int_add_extra_term = add_square_term(pheno_data->interaction_cov);
@@ -248,30 +472,49 @@ index f5260db..0955ff1 100644
 +      if( ((pheno_data->interaction_cov.array() != 0) && (pheno_data->interaction_cov.array() != 1)).any() )
 +        throw "--reri requires the interacting covariate to be coded 0/1";
 +    }
++    if(params->cell_counts){
++      if( params->interaction_cat || (params->ncov_interaction != 1) || params->int_add_extra_term || ((pheno_data->interaction_cov.array() != 0) && (pheno_data->interaction_cov.array() != 1)).any() )
++        throw "--print-cell-counts requires a single interacting covariate coded 0/1 (--interaction)";
++      set_cell_indices(files, filters, params, pheno_data);
++    }
      params->add_homdev = params->add_homdev && params->int_add_extra_term && (pheno_data->interaction_cov.array()>=1.5).any();
  
      if(!params->gwas_condtl) { // include main effects of Xinter
+diff --git a/src/Pheno.hpp b/src/Pheno.hpp
+index dbea623..cc2a4cc 100644
+--- a/src/Pheno.hpp
++++ b/src/Pheno.hpp
+@@ -57,6 +57,7 @@ void tpheno_read(struct param*,struct in_files*,struct filter*,struct phenodt*,E
+ void rm_phenoCols(Eigen::Ref<ArrayXb>,struct in_files*,struct param*,struct phenodt*,mstream&);
+ void covariate_read(struct param*,struct in_files*,struct filter*,struct phenodt*,Eigen::Ref<ArrayXb>,mstream&);
+ void setMasks(struct param*,struct filter*,struct phenodt*,mstream&);
++void set_cell_indices(struct in_files const*,struct filter*,struct param const*,struct phenodt const*);
+ void print_cc_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);
+ void print_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);
+ void print_cox_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);
 diff --git a/src/Regenie.cpp b/src/Regenie.cpp
-index 63ea818..7a6cfcd 100755
+index 63ea818..68a08b8 100755
 --- a/src/Regenie.cpp
 +++ b/src/Regenie.cpp
-@@ -300,6 +300,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
+@@ -300,6 +300,8 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
      ("skip-scaleG", "compute LD matrix based on unscaled genotypes")
      ("sparse-thr", "threshold used to sparsify the LD matrix", cxxopts::value<double>(params->ld_sparse_thr),"FLOAT(=0)")
      ("print-vcov", "print variance-covariance matrix for interaction test to file")
++    ("print-cell-counts", "with --interaction and a 0/1 covariate, write per-variant genotype counts and dosage sums by covariate level (and case/control or event/censored status) to <out>_<pheno>.cellcounts")
 +    ("reri", "with --interaction on a binary or time-to-event trait and a 0/1 covariate, also output the relative excess risk due to interaction (RERI) per copy of ALLELE1 and of ALLELE0 (implies --no-condtl)")
      ;
  
    // extra options
-@@ -519,6 +520,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
+@@ -519,6 +521,8 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
      if( vm.count("no-robust") ) params->no_robust = true;
      if( vm.count("hlm-novquad") ) params->hlm_vquad = false;
      if( vm.count("print-vcov") ) params->print_vcov = true;
 +    if( vm.count("reri") ) params->reri = true;
++    if( vm.count("print-cell-counts") ) params->cell_counts = true;
      if( vm.count("compute-corr") || vm.count("output-corr-text") ) {
        params->getCorMat = true;
        params->cormat_force_vars = (vm.count("forcein-vars") && vm.count("extract")) || vm.count("ld-extract");
-@@ -623,7 +625,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
+@@ -623,7 +627,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
        check_inter_var(filters->interaction_cov, filters->interaction_cov_null_level, sout);
        if(!vm.count("interaction-snp") && !in_map(filters->interaction_cov,filters->cov_colKeep_names))
          filters->cov_colKeep_names[filters->interaction_cov] = true; // assume qt
@@ -280,7 +523,7 @@ index 63ea818..7a6cfcd 100755
          params->gwas_condtl = false;
      }
      if( (params->run_mode ==2) && vm.count("interaction-prs") ) {
-@@ -1208,8 +1210,8 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
+@@ -1208,10 +1212,12 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
      //params->use_max_bsize = params->mask_loo;
      if( (params->trait_mode==2) && params->w_interaction)
        throw "cannot use interaction tests with count phenotypes.";
@@ -290,9 +533,13 @@ index 63ea818..7a6cfcd 100755
 +      throw "cannot use interaction tests with time-to-event phenotypes (except with --reri).";
      if( params->interaction_prs && !(vm.count("use-prs") || vm.count("pred")) )
        throw "must supply step 1 predictions.";
++    if( params->cell_counts && (!params->w_interaction || params->interaction_snp || params->interaction_prs || params->snp_set || params->build_mask) )
++      throw "--print-cell-counts requires --interaction with a covariate (not --interaction-snp/--interaction-prs) and single-variant tests (no --build-mask or set lists).";
  
+     if(vm.count("force-ltco") && vm.count("use-prs"))
+       throw "cannot use LTCO with full PRS.";
 diff --git a/src/Regenie.hpp b/src/Regenie.hpp
-index b0d0c39..0dd06e3 100644
+index b0d0c39..49b24d1 100644
 --- a/src/Regenie.hpp
 +++ b/src/Regenie.hpp
 @@ -315,7 +315,7 @@ struct param {
@@ -300,7 +547,15 @@ index b0d0c39..0dd06e3 100644
    double alpha_pvalue = 0.05, zcrit, z_thr, chisq_thr; // significance threshold above which to use firth correction
    int test_type = 0; // add=0/dom=1/rec=2 test
 -  bool w_interaction = false, interaction_cat = false, interaction_snp = false, interaction_prs = false, interaction_file = false, w_ltco = false, print_vcov = false, hlm_vquad = true, int_add_extra_term = false, int_add_esq = false, add_homdev = false; // interaction test
-+  bool w_interaction = false, interaction_cat = false, interaction_snp = false, interaction_prs = false, interaction_file = false, w_ltco = false, print_vcov = false, reri = false, hlm_vquad = true, int_add_extra_term = false, int_add_esq = false, add_homdev = false; // interaction test
++  bool w_interaction = false, interaction_cat = false, interaction_snp = false, interaction_prs = false, interaction_file = false, w_ltco = false, print_vcov = false, reri = false, cell_counts = false, hlm_vquad = true, int_add_extra_term = false, int_add_esq = false, add_homdev = false; // interaction test
    int interaction_istart = 0, ltco_chr;
    uint64 interaction_snp_offset; // index in genotype file
    bool force_robust = false, force_hc4 = false, no_robust = false; // when using robust SE for rare variants with QTs
+@@ -494,6 +494,7 @@ struct filter {
+   std::map <std::string, std::vector<int>> setID_to_ind;//chr,index,is_kept
+   std::map <std::string, uint64> condition_snp_names;
+   std::vector<std::vector<Eigen::ArrayXi>> case_control_indices; //case-control indices across traits
++  std::vector<std::vector<Eigen::ArrayXi>> cell_indices; // --print-cell-counts: samples per trait in each (outcome, E) cell
+ 
+ };
+ 
