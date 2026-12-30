@@ -840,6 +840,31 @@ void setMasks(struct param* params, struct filter* filters, struct phenodt* phen
 }
 
 
+// samples in each (outcome, E) cell for each trait, using the final masks. Cell = 2 * outcome + E,
+// with outcome = case/event (0) or control/censored (1); QTs have one outcome group.
+void set_cell_indices(struct in_files const* files, struct filter* filters, struct param const* params, struct phenodt const* pheno_data){
+
+  ArrayXb E = pheno_data->interaction_cov.col(0).array() == 1;
+  filters->cell_indices.assign(files->pheno_names.size(), std::vector<Eigen::ArrayXi>());
+
+  for(size_t i = 0; i < files->pheno_names.size(); i++){
+    if( !params->pheno_pass(i) || ((params->trait_mode == 3) && !in_map(files->pheno_names[i], files->t2e_map)) ) continue;
+    ArrayXb mask = pheno_data->masked_indivs.col(i).array();
+    size_t i_y = i; // column holding the outcome (the event column for time-to-event traits)
+    if(params->trait_mode == 3) i_y = std::distance(files->pheno_names.begin(), std::find(files->pheno_names.begin(), files->pheno_names.end(), files->t2e_map.at(files->pheno_names[i])));
+    vector<ArrayXb> groups;
+    if(params->trait_mode == 0) groups.push_back(mask);
+    else {
+      ArrayXb y = pheno_data->phenotypes_raw.col(i_y).array() == 1;
+      groups = {mask && y, mask && !y};
+    }
+    for(auto const& g : groups)
+      for(int e = 0; e < 2; e++)
+        filters->cell_indices[i].push_back( get_true_indices(g && (E == (e == 1))) );
+  }
+
+}
+
 void print_cc_info(struct param* params, struct in_files* files, struct phenodt* pheno_data, std::vector<std::vector<Eigen::ArrayXi>>& case_control_indices, mstream& sout){
 
   params->pheno_counts = MatrixXi::Constant(files->pheno_names.size(), 2, 0);
@@ -1137,6 +1162,11 @@ void prep_run (struct in_files* files, struct filter* filters, struct param* par
         throw "--reri requires a binary or time-to-event trait and a 0/1 interacting covariate (--interaction)";
       if( ((pheno_data->interaction_cov.array() != 0) && (pheno_data->interaction_cov.array() != 1)).any() )
         throw "--reri requires the interacting covariate to be coded 0/1";
+    }
+    if(params->cell_counts){
+      if( params->interaction_cat || (params->ncov_interaction != 1) || params->int_add_extra_term || ((pheno_data->interaction_cov.array() != 0) && (pheno_data->interaction_cov.array() != 1)).any() )
+        throw "--print-cell-counts requires a single interacting covariate coded 0/1 (--interaction)";
+      set_cell_indices(files, filters, params, pheno_data);
     }
     params->add_homdev = params->add_homdev && params->int_add_extra_term && (pheno_data->interaction_cov.array()>=1.5).any();
 

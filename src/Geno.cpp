@@ -27,6 +27,7 @@
 #include "Regenie.hpp"
 #include "Files.hpp"
 #include "Geno.hpp"
+#include "Step2_Models.hpp"
 #include "db/sqlite3.hpp"
 
 using namespace std;
@@ -2077,6 +2078,7 @@ void readChunkFromBGENFileToG(vector<uint64> const& indices, const int& chrom, v
 
     if( params->htp_out ) 
       compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
+      if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
 
     // for SPA switch effect allele to minor allele
     flip_geno(total, Geno, snp_data, params);
@@ -2354,6 +2356,7 @@ void parseSnpfromBGEN(const int& isnp, const int &chrom, vector<uchar>* geno_blo
 
   if( params->htp_out ) 
     compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
+    if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
 
   // for SPA switch effect allele to minor allele
   flip_geno(total, Geno, snp_data, params);
@@ -2502,6 +2505,7 @@ void parseSnpfromBed(const int& isnp, const int &chrom, const vector<uchar>& bed
 
   if( params->htp_out ) 
     compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
+    if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
 
   // for SPA switch effect allele to minor allele
   flip_geno(total, Geno, snp_data, params);
@@ -2660,6 +2664,7 @@ void readChunkFromPGENFileToG(vector<uint64> const& indices, const int &chrom, s
 
     if( params->htp_out )
       compute_genocounts(params->trait_mode==1 || params->trait_mode==3, non_par, mac, Geno, snp_data->genocounts, params->sex, filters->case_control_indices);
+      if( params->cell_counts ) compute_cell_counts(Geno, filters->cell_indices, snp_data->cell_counts);
     
     // for SPA switch effect allele to minor allele
     flip_geno(total, Geno, snp_data, params);
@@ -2870,6 +2875,7 @@ void prep_snp_stats(variant_block* snp_data, struct param const* params){
   snp_data->ns_case = ArrayXi::Zero(params->n_pheno);
   snp_data->ns_control= ArrayXi::Zero(params->n_pheno);
   snp_data->genocounts = MatrixXi::Zero(6, params->n_pheno);
+  if(params->cell_counts) snp_data->cell_counts = MatrixXd::Zero(5 * (params->trait_mode == 0 ? 2 : 4), params->n_pheno);
   snp_data->ignored = false;
   snp_data->skip_int = false;
   snp_data->fitHLM = false;
@@ -2980,6 +2986,51 @@ void compute_genocounts(bool const& binary_mode, bool const& non_par, double con
       update_genocounts(binary_mode, non_par, genocounts.col(ph), sex, Geno, cc_indices_phenos[ph]);
     }
   }
+}
+
+// Counts per (outcome, E) cell and trait on the raw ALLELE1 dosage (before mean-imputation and flipping):
+// genotype class by the same cut-offs as the genocounts above (>=1.5 -> 2, >=0.5 -> 1, else 0),
+// missing genotypes, and the sum of dosages over the non-missing samples. 5 rows per cell.
+void compute_cell_counts(const Ref<const ArrayXd>& Geno, std::vector<std::vector<Eigen::ArrayXi>> const& cell_indices, MatrixXd& counts){
+
+  for(size_t ph = 0; ph < cell_indices.size(); ph++)
+    for(size_t c = 0; c < cell_indices[ph].size(); c++)
+      for(int k = 0; k < cell_indices[ph][c].size(); k++){
+        double val = Geno( cell_indices[ph][c](k) );
+        if(val < 0) counts(5*c + 3, ph)++;
+        else {
+          counts(5*c + (val >= 1.5 ? 2 : (val >= 0.5 ? 1 : 0)), ph)++;
+          counts(5*c + 4, ph) += val;
+        }
+      }
+
+}
+
+// one row for the companion file: CHROM GENPOS ID ALLELE0 ALLELE1 then, for each cell, G0 G1 G2 MISS DS
+std::string print_cell_counts(const int& index, const int& ph, vector<snp> const& snpinfo, MatrixXd const& counts){
+
+  std::ostringstream buffer;
+  buffer << print_sum_stats_head(index, snpinfo);
+  for(int r = 0; r < counts.rows(); r++){
+    if(r % 5 == 4) buffer << std::fixed << std::setprecision(3) << counts(r, ph) << (r + 1 < counts.rows() ? " " : "\n");
+    else buffer << (long long) counts(r, ph) << " ";
+  }
+  return buffer.str();
+
+}
+
+std::string print_cell_counts_header(struct param const* params){
+
+  vector<string> groups = (params->trait_mode == 1) ? vector<string>{"CASE", "CTRL"} : (params->trait_mode == 3) ? vector<string>{"EVENT", "CENS"} : vector<string>{"ALL"};
+  std::ostringstream buffer;
+  buffer << "CHROM GENPOS ID ALLELE0 ALLELE1";
+  for(auto const& g : groups)
+    for(int e = 0; e < 2; e++)
+      for(const char* s : {"G0", "G1", "G2", "MISS", "DS"})
+        buffer << " " << g << "_E" << e << "_" << s;
+  buffer << "\n";
+  return buffer.str();
+
 }
 
 // for each trait

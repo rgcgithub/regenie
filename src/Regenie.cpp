@@ -300,6 +300,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     ("skip-scaleG", "compute LD matrix based on unscaled genotypes")
     ("sparse-thr", "threshold used to sparsify the LD matrix", cxxopts::value<double>(params->ld_sparse_thr),"FLOAT(=0)")
     ("print-vcov", "print variance-covariance matrix for interaction test to file")
+    ("print-cell-counts", "with --interaction and a 0/1 covariate, write per-variant genotype counts and dosage sums by covariate level (and case/control or event/censored status) to <out>_<pheno>.cellcounts")
     ("reri", "with --interaction on a binary or time-to-event trait and a 0/1 covariate, also output the relative excess risk due to interaction (RERI) per copy of ALLELE1 and of ALLELE0 (implies --no-condtl)")
     ;
 
@@ -521,6 +522,7 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
     if( vm.count("hlm-novquad") ) params->hlm_vquad = false;
     if( vm.count("print-vcov") ) params->print_vcov = true;
     if( vm.count("reri") ) params->reri = true;
+    if( vm.count("print-cell-counts") ) params->cell_counts = true;
     if( vm.count("compute-corr") || vm.count("output-corr-text") ) {
       params->getCorMat = true;
       params->cormat_force_vars = (vm.count("forcein-vars") && vm.count("extract")) || vm.count("ld-extract");
@@ -1214,6 +1216,8 @@ void read_params_and_check(int& argc, char *argv[], struct param* params, struct
       throw "cannot use interaction tests with time-to-event phenotypes (except with --reri).";
     if( params->interaction_prs && !(vm.count("use-prs") || vm.count("pred")) )
       throw "must supply step 1 predictions.";
+    if( params->cell_counts && (!params->w_interaction || params->interaction_snp || params->interaction_prs || params->snp_set || params->build_mask) )
+      throw "--print-cell-counts requires --interaction with a covariate (not --interaction-snp/--interaction-prs) and single-variant tests (no --build-mask or set lists).";
 
     if(vm.count("force-ltco") && vm.count("use-prs"))
       throw "cannot use LTCO with full PRS.";

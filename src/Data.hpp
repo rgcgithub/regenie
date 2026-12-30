@@ -113,6 +113,7 @@ class Data {
     void compute_res_bin(int const&);
     void compute_res_count(int const&);
     void compute_res_cox(int const&);
+    void setup_cellcount_output(std::vector<std::shared_ptr<Files>>&);
     void setup_output(Files*,std::string&,std::vector<std::shared_ptr<Files>>&,std::vector<std::string>&);
 
     // step 2 using multithreading in eigen

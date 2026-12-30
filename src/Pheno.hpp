@@ -57,6 +57,7 @@ void tpheno_read(struct param*,struct in_files*,struct filter*,struct phenodt*,E
 void rm_phenoCols(Eigen::Ref<ArrayXb>,struct in_files*,struct param*,struct phenodt*,mstream&);
 void covariate_read(struct param*,struct in_files*,struct filter*,struct phenodt*,Eigen::Ref<ArrayXb>,mstream&);
 void setMasks(struct param*,struct filter*,struct phenodt*,mstream&);
+void set_cell_indices(struct in_files const*,struct filter*,struct param const*,struct phenodt const*);
 void print_cc_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);
 void print_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);
 void print_cox_info(struct param*,struct in_files*,struct phenodt*,std::vector<std::vector<Eigen::ArrayXi>>&,mstream&);

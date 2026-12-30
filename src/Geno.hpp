@@ -110,6 +110,8 @@ struct variant_block {
   Eigen::ArrayXi ns, ns_case, ns_control, nmales, ns_case_adj;
   Eigen::ArrayXd af, af_case, af_control, mac, info, cf_burden;
   Eigen::MatrixXi genocounts;
+  uint64 snp_index = 0; // position in the variant list (set with --print-cell-counts)
+  Eigen::MatrixXd cell_counts; // --print-cell-counts: 5 rows per cell (G=0,1,2, missing, dosage sum) x trait
   ArrayXb ignored_trait;
   ArrayXb test_fail;
   ArrayXb is_corrected; // for firth/spa
@@ -198,6 +200,9 @@ void reset_stats(variant_block*,struct param const&);
 void update_trait_counts(int const&,double const&,double const&,int const&,double const&,variant_block*,const Eigen::Ref<const MatrixXb>&);
 void update_genocounts(bool const&,int const&,int const&,Eigen::MatrixXd&,const Eigen::Ref<const MatrixXb>&,const Eigen::Ref<const Eigen::MatrixXd>&);
 void compute_genocounts(bool const&,bool const&,double const&,const Eigen::Ref<const Eigen::ArrayXd>&,Eigen::Ref<Eigen::MatrixXi>,const Eigen::Ref<const Eigen::ArrayXi>&,std::vector<std::vector<Eigen::ArrayXi>> const&);
+void compute_cell_counts(const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<std::vector<Eigen::ArrayXi>> const&,Eigen::MatrixXd&);
+std::string print_cell_counts(const int&,const int&,std::vector<snp> const&,Eigen::MatrixXd const&);
+std::string print_cell_counts_header(struct param const*);
 void update_genocounts(bool const&,bool const&,Eigen::Ref<Eigen::VectorXi>,const Eigen::Ref<const Eigen::ArrayXi>&,const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<Eigen::ArrayXi> const&);
 void update_genocounts_sp(bool const&,bool const&,Eigen::Ref<Eigen::VectorXi>,const Eigen::Ref<const Eigen::ArrayXi>&,const Eigen::Ref<const Eigen::ArrayXd>&,std::vector<Eigen::ArrayXi> const&);
 void update_af_cc(int const&,double const&,variant_block*,const Eigen::Ref<const MatrixXb>&,const Eigen::Ref<const Eigen::MatrixXd>&);

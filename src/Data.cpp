@@ -2034,6 +2034,19 @@ void Data::setup_output(Files* ofile, string& out, std::vector<std::shared_ptr<F
 
 }
 
+// companion file for --print-cell-counts: one per trait, since the cells depend on the trait's mask
+void Data::setup_cellcount_output(std::vector<std::shared_ptr<Files>>& ofile_cc){
+
+  ofile_cc.resize( params.n_pheno );
+  for(int i = 0; i < params.n_pheno; i++) {
+    if( !params.pheno_pass(i) ) continue;
+    ofile_cc[i] = std::make_shared<Files>();
+    ofile_cc[i]->openForWrite( files.out_file + "_" + files.pheno_names[i] + ".cellcounts" + (params.gzOut ? ".gz" : ""), sout );
+    (*ofile_cc[i]) << print_cell_counts_header(&params);
+  }
+
+}
+
 void Data::print_test_info(){
 
   if(params.getCorMat) { params.with_flip = false; return; }
@@ -2250,6 +2263,8 @@ void Data::test_snps_fast() {
   print_usage_info(&params, &files, sout);
   print_test_info();
   setup_output(&ofile, out, ofile_split, out_split); // result file
+  vector < std::shared_ptr<Files> > ofile_cc; // --print-cell-counts
+  if(params.cell_counts) setup_cellcount_output(ofile_cc);
   if(params.w_interaction && (params.trait_mode==0) && !params.no_robust && !params.force_robust) 
     nullHLM.prep_run(&pheno_data, &params);
   if(params.trait_mode) set_nullreg_mat();
@@ -2347,6 +2362,10 @@ void Data::test_snps_fast() {
             ofile << snp_data.sum_stats[j]; // add test info
         }
 
+        if(params.cell_counts) // one row per variant and trait, whether or not the test ran
+          for(int j = 0; j < params.n_pheno; ++j)
+            if( params.pheno_pass(j) ) (*ofile_cc[j]) << print_cell_counts(snp_data.snp_index, j, snpinfo, snp_data.cell_counts);
+
       }
 
       snp_tally.snp_count += bs;
@@ -2371,6 +2390,8 @@ void Data::analyze_block(int const& chrom, int const& n_snps, tally* snp_tally, 
   std::iota(indices.begin(), indices.end(), start);
 
   readChunk(indices, chrom, snp_data_blocks, insize, outsize, all_snps_info);
+  if(params.cell_counts)
+    for(int i = 0; i < n_snps; i++) all_snps_info[i].snp_index = indices[i];
 
   // analyze using openmp
   compute_tests_mt(chrom, indices, snp_data_blocks, insize, outsize, all_snps_info);
